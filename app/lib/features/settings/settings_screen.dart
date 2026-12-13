@@ -128,7 +128,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         ),
                       ),
                       Text(
-                        'Version 1.0.0',
+                        'Version 2.0.3',
                         style: TextStyle(color: UI.mutedFor(context)),
                       ),
                     ],
