@@ -10,7 +10,7 @@ Cross-platform Flutter client for **ScamShield AI** (Android, iOS, Web, and Desk
 | `core/constants/` & `core/utils/` | Safety tips and date/time formatting helpers |
 | `models/` | `ScanResult` data model and verdict thresholds (`0–33` Safe, `34–66` Suspicious, `67–100` High-Risk Scam) |
 | `services/` | `AnalysisService`, `ApiService`, `LocalAnalyzer` (offline fallback), `OcrService` (ML Kit + server fallback), `ShareIntake`, `ScanStore`, `AuthService`, and `AlertStore` |
-| `features/` | `onboarding`, `auth`, `shell`, `dashboard`, `home` (Check), `result`, `alerts`, `report`, `learn` (Daily 5), `history`, and `settings` |
+| `features/` | `onboarding`, `auth`, `shell`, `dashboard`, `home` (Check), `qr` (QR scanner), `result`, `alerts`, `report`, `learn` (Daily 5), `history`, and `settings` |
 | `widgets/` | Animated `RiskGauge` and `ScanBreakdownChart` |
 
 ## Running Locally

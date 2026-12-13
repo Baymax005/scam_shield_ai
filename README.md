@@ -11,11 +11,12 @@ AI-powered mobile application (Mobile App Development semester project) that det
 - **Hybrid AI + Rules Engine**: Combines trained scikit-learn text and URL models with domain/homograph heuristics and email header authentication checks (`From` vs `Reply-To`, `SPF`/`DKIM`/`DMARC`).
 - **Offline On-Device Fallback**: Runs local rule and URL analysis (`LocalAnalyzer`) whenever the backend server is unreachable.
 - **Offline Screenshot & Camera OCR**: Uses Google ML Kit on Android/iOS to read text from photos and screenshots without internet, with server-side Tesseract OCR fallback on web/desktop.
+- **Safe QR Code Scanner**: Scans QR codes via `mobile_scanner` and analyzes decoded URLs/text with AI before opening anything.
 - **Android Share-Sheet Intake**: Long-press any WhatsApp/SMS message or screenshot and share directly into ScamShield AI for instant analysis.
 - **Daily 5 Scam Quiz & Learn Tab**: 20 real-world scam/legit scenarios with a Daily 5 Challenge, random practice mode, and persistent streak tracking.
-- **Account Auth & Guest Mode**: Sign In, Create Account, and Continue as Guest UI ready for Firebase Auth + Cloud Firestore integration.
-- **Live Community Alerts & Reporting**: Users can submit scam reports directly into the Scam Alerts feed, share scan warnings, and submit AI accuracy feedback (`/feedback`).
-- **Dashboard Analytics & Dark Mode**: Animated scan-breakdown donut chart, configurable Backend URL + live server health/F1 view in Settings, and System/Light/Dark theme support.
+- **Firebase Auth & Cloud Firestore**: Live Email/Password login, Create Account, and Anonymous Guest mode with Firestore sync for user scan history (`users/{uid}/scans`) and community scam reports (`scam_alerts`).
+- **Live Community Alerts & Reporting**: Separated **Community Reports** (`LIVE`) and **Common Scam Advisories**, custom `"Other"` scam-type input, report flagging with Undo/Restore, shareable scan warnings, and AI accuracy feedback (`/feedback`).
+- **Modern Dashboard & Dark Mode**: Branded layered Hero card, compact 4-tile Quick Actions, unified Security Summary card with proportion bar, configurable Backend URL + live server health/F1 view in Settings, and System/Light/Dark theme support.
 
 ---
 
@@ -42,7 +43,7 @@ Evaluation charts are stored in [`backend/models/charts/`](backend/models/charts
 | [`app/`](app/) | Flutter / Dart | Mobile & web client (Auth, Dashboard, Check, Alerts, Learn, History, Settings) |
 | [`backend/`](backend/) | FastAPI + scikit-learn + Tesseract | Hybrid AI scoring service, trained `.joblib` models, OCR, and feedback loop |
 | [`FIREBASE_SETUP.md`](FIREBASE_SETUP.md) | Firebase Auth + Firestore | Step-by-step guide to connect the existing Auth & Alerts stores to Firebase |
-| [`CHANGELOG.md`](CHANGELOG.md) | Release History | Versioned changelog from `v1.0.0` (initial prototype) through `v2.0.3` |
+| [`CHANGELOG.md`](CHANGELOG.md) | Release History | Versioned changelog from `v1.0.0` (initial prototype) through `v2.0.4` |
 
 ---
 
@@ -101,7 +102,7 @@ See [`FIREBASE_SETUP.md`](FIREBASE_SETUP.md) for Firebase Spark (free) project c
 cd backend
 .venv\Scripts\pytest.exe -v
 
-# Flutter static analysis & unit/widget tests (18 tests)
+# Flutter static analysis & unit/widget tests (20 tests)
 cd app
 flutter analyze
 flutter test

@@ -14,6 +14,10 @@ class ScamAlert {
   final int reports;
   final String when;
   final IconData icon;
+  final bool isCommunity;
+  final String? author;
+  final String? id;
+  final String? customType;
 
   const ScamAlert({
     required this.title,
@@ -26,6 +30,10 @@ class ScamAlert {
     required this.reports,
     required this.when,
     required this.icon,
+    this.isCommunity = false,
+    this.author,
+    this.id,
+    this.customType,
   });
 
   Color get color => severity == 'High' ? UI.danger : UI.warn;
@@ -38,6 +46,7 @@ const alertCategories = [
   'Prize',
   'Jobs',
   'Banking',
+  'Other',
 ];
 
 const scamAlerts = <ScamAlert>[

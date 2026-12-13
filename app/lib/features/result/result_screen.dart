@@ -5,6 +5,7 @@ import '../../core/theme/app_colors.dart';
 import '../../models/scan_result.dart';
 import '../../services/api_service.dart';
 import '../../widgets/risk_gauge.dart';
+import '../report/report_scam_screen.dart';
 
 /// Screen 2: Scan Result and Explanation.
 /// Reached from Home (after analysis), the share-sheet, or History (reopen).
@@ -386,7 +387,20 @@ class _ResultScreenState extends State<ResultScreen> {
                   ],
                 ),
               ),
-              const SizedBox(height: 20),
+              const SizedBox(height: 16),
+
+              if (r.verdict != Verdict.safe) ...[
+                OutlinedButton.icon(
+                  onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => ReportScamScreen(initialDetails: r.input),
+                    ),
+                  ),
+                  icon: const Icon(Icons.campaign_outlined),
+                  label: const Text('Warn community (Report this scam)'),
+                ),
+                const SizedBox(height: 12),
+              ],
 
               FilledButton(
                 onPressed: () =>

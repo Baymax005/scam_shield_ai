@@ -1,5 +1,10 @@
+import 'dart:async';
+
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
+
+import 'alert_store.dart';
+import 'scan_store.dart';
 
 class AuthUser {
   final String uid;
@@ -64,6 +69,8 @@ class AuthService extends ChangeNotifier {
       );
       _setFromFirebaseUser(cred.user);
       notifyListeners();
+      unawaited(AlertStore.instance.load());
+      unawaited(ScanStore.instance.load());
       return null;
     } on FirebaseAuthException catch (e) {
       return e.message;
@@ -95,6 +102,8 @@ class AuthService extends ChangeNotifier {
       await cred.user?.updateDisplayName(cleanName);
       _setFromFirebaseUser(cred.user, displayNameOverride: cleanName);
       notifyListeners();
+      unawaited(AlertStore.instance.load());
+      unawaited(ScanStore.instance.load());
       return null;
     } on FirebaseAuthException catch (e) {
       return e.message;
@@ -105,6 +114,7 @@ class AuthService extends ChangeNotifier {
     final cred = await FirebaseAuth.instance.signInAnonymously();
     _setFromFirebaseUser(cred.user);
     notifyListeners();
+    unawaited(AlertStore.instance.load());
   }
 
   Future<void> signOut() async {
