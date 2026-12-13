@@ -14,7 +14,7 @@ def safe_browsing(url: str) -> bool:
     if not key:
         return False
     body = {
-        "client": {"clientId": "scamshield-ai", "clientVersion": "0.2"},
+        "client": {"clientId": "scamshield-ai", "clientVersion": "1.0"},
         "threatInfo": {
             "threatTypes": ["MALWARE", "SOCIAL_ENGINEERING",
                             "UNWANTED_SOFTWARE", "POTENTIALLY_HARMFUL_APPLICATION"],

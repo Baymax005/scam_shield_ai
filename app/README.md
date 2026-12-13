@@ -1,17 +1,39 @@
-# scam_shield_ai
+# ScamShield AI — Flutter Client
 
-A new Flutter project.
+Cross-platform Flutter client for **ScamShield AI** (Android, iOS, Web, and Desktop).
 
-## Getting Started
+## Project Layout (`lib/`)
 
-This project is a starting point for a Flutter application.
+| Directory | Responsibility |
+|---|---|
+| `core/theme/` | Material 3 light/dark theme tokens (`app_colors.dart`, `ui.dart`, `theme_controller.dart`) |
+| `core/constants/` & `core/utils/` | Safety tips and date/time formatting helpers |
+| `models/` | `ScanResult` data model and verdict thresholds (`0–33` Safe, `34–66` Suspicious, `67–100` High-Risk Scam) |
+| `services/` | `AnalysisService`, `ApiService`, `LocalAnalyzer` (offline fallback), `OcrService` (ML Kit + server fallback), `ShareIntake`, `ScanStore`, `AuthService`, and `AlertStore` |
+| `features/` | `onboarding`, `auth`, `shell`, `dashboard`, `home` (Check), `result`, `alerts`, `report`, `learn` (Daily 5), `history`, and `settings` |
+| `widgets/` | Animated `RiskGauge` and `ScanBreakdownChart` |
 
-A few resources to get you started if this is your first Flutter project:
+## Running Locally
 
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
+```powershell
+cd app
+flutter pub get
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+# Chrome / Desktop
+flutter run
+
+# Android Emulator (with backend on host port 8000)
+flutter run --dart-define=API_BASE_URL=http://10.0.2.2:8000
+
+# Physical Android device on the same Wi-Fi
+flutter run --dart-define=API_BASE_URL=http://<PC-IP>:8000
+```
+
+You can also change and test the backend URL at runtime under **Settings → AI server**.
+
+## Testing & Verification
+
+```powershell
+flutter analyze
+flutter test
+```

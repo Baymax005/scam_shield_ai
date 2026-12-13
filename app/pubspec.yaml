@@ -1,5 +1,5 @@
 name: scam_shield_ai
-description: "A new Flutter project."
+description: "AI-powered mobile app for detecting scam messages, phishing links, and fraudulent emails."
 # The following line prevents the package from being accidentally published to
 # pub.dev using `flutter pub publish`. This is preferred for private packages.
 publish_to: 'none' # Remove this line if you wish to publish to pub.dev

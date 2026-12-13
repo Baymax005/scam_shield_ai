@@ -1,7 +1,7 @@
-# Firebase Setup Guide (Free Spark Plan) — For Teammate
+# Firebase Integration Guide (Auth & Cloud Firestore)
 
-The app already has the **Sign In / Create Account / Continue as Guest** UI (`auth_screen.dart`), **Account** section in Settings, and live **Report → Scam Alerts** (`alert_store.dart`) wired up locally.  
-Follow these steps to connect **free Firebase Auth + Cloud Firestore** (no credit card needed).
+The app already includes the **Sign In / Create Account / Continue as Guest** UI (`auth_screen.dart`), the **Account** section in Settings, and live **Report → Scam Alerts** (`alert_store.dart`) backed locally.  
+Follow these steps to connect **Firebase Auth + Cloud Firestore** on the free Spark plan (no credit card required).
 
 ---
 
@@ -64,6 +64,8 @@ flutter pub add firebase_core firebase_auth cloud_firestore
 ```
 
 This generates `app/lib/firebase_options.dart` and `app/android/app/google-services.json`.
+
+> **Note on `.gitignore`:** `google-services.json`, `GoogleService-Info.plist`, and `firebase_options.dart` are excluded in `.gitignore` so project API keys/configs are not pushed publicly to GitHub. Share them privately among teammates or re-run `flutterfire configure` locally.
 
 ---
 

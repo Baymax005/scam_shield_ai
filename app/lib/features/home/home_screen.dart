@@ -86,8 +86,7 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<void> _analyze() async {
     setState(() => _loading = true);
     try {
-      // Runs the rule engine on the device. Later: try the FastAPI backend
-      // first and fall back to this when offline.
+      // Calls the hybrid AI backend first and falls back to on-device rules when offline.
       final result = await AnalysisService.analyze(_controller.text.trim());
       await ScanStore.instance.add(result);
       if (!mounted) return;
