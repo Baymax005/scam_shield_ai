@@ -3,10 +3,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:scam_shield_ai/core/theme/theme_controller.dart';
+import 'package:scam_shield_ai/features/auth/auth_screen.dart';
 import 'package:scam_shield_ai/features/history/history_screen.dart';
 import 'package:scam_shield_ai/features/learn/learn_screen.dart';
 import 'package:scam_shield_ai/features/settings/settings_screen.dart';
+import 'package:scam_shield_ai/features/shell/main_shell.dart';
 import 'package:scam_shield_ai/main.dart';
+import 'package:scam_shield_ai/services/alert_store.dart';
+import 'package:scam_shield_ai/services/auth_service.dart';
 
 void main() {
   testWidgets('ScamShield app launches to onboarding', (
@@ -19,18 +23,19 @@ void main() {
     expect(find.text('Next'), findsOneWidget);
   });
 
-  testWidgets('Settings renders AI server section and theme selector updates', (
+  testWidgets('Settings renders Account, AI server, and theme selector updates', (
     WidgetTester tester,
   ) async {
     SharedPreferences.setMockInitialValues({});
+    await AuthService.instance.signOut();
     await ThemeController.instance.setThemeMode(ThemeMode.system);
 
     await tester.pumpWidget(const MaterialApp(home: SettingsScreen()));
     await tester.pumpAndSettle();
 
     expect(find.text('Settings'), findsOneWidget);
+    expect(find.text('Account'), findsOneWidget);
     expect(find.text('Appearance'), findsOneWidget);
-    expect(find.text('AI server'), findsOneWidget);
 
     await tester.tap(find.text('Dark'));
     await tester.pumpAndSettle();
@@ -38,10 +43,58 @@ void main() {
     expect(ThemeController.instance.themeMode, ThemeMode.dark);
     await ThemeController.instance.setThemeMode(ThemeMode.system);
 
-    await tester.drag(find.byType(ListView), const Offset(0, -400));
+    await tester.drag(find.byType(ListView), const Offset(0, -220));
+    await tester.pumpAndSettle();
+    expect(find.text('AI server'), findsOneWidget);
+
+    await tester.drag(find.byType(ListView), const Offset(0, -350));
     await tester.pumpAndSettle();
     expect(find.text('Privacy'), findsOneWidget);
     expect(find.text('Data and help'), findsOneWidget);
+  });
+
+  testWidgets('Auth screen supports Sign Up toggle and Continue as Guest', (
+    WidgetTester tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    await AuthService.instance.signOut();
+
+    await tester.pumpWidget(const MaterialApp(home: AuthScreen()));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Continue as Guest'), findsOneWidget);
+    expect(find.text('Full name'), findsNothing);
+
+    await tester.tap(find.text('Create Account'));
+    await tester.pumpAndSettle();
+    expect(find.text('Full name'), findsOneWidget);
+
+    await tester.drag(find.byType(ListView), const Offset(0, -300));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Continue as Guest'));
+    await tester.pumpAndSettle();
+
+    expect(AuthService.instance.isSignedIn, isTrue);
+    expect(AuthService.instance.isGuest, isTrue);
+    expect(find.byType(MainShell), findsOneWidget);
+  });
+
+  test('AlertStore.submitReport adds report at top of alerts list', () async {
+    SharedPreferences.setMockInitialValues({});
+    await AlertStore.instance.load();
+    final initialCount = AlertStore.instance.alerts.length;
+
+    await AlertStore.instance.submitReport(
+      category: 'Wallet / bank',
+      details: 'Fake JazzCash SMS asking for MPIN',
+    );
+
+    expect(AlertStore.instance.alerts.length, initialCount + 1);
+    expect(AlertStore.instance.alerts.first.category, 'Wallet');
+    expect(
+      AlertStore.instance.alerts.first.summary,
+      'Fake JazzCash SMS asking for MPIN',
+    );
   });
 
   testWidgets('Learn screen shows Daily 5 challenge and starts a 5-question round', (

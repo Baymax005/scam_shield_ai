@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/theme/ui.dart';
+import '../../services/alert_store.dart';
 
 class ReportScamScreen extends StatefulWidget {
   const ReportScamScreen({super.key});
@@ -33,15 +34,19 @@ class _ReportScamScreenState extends State<ReportScamScreen> {
       setState(() => _error = true);
       return;
     }
-    // TODO(step3): POST to the backend (/reports) so it feeds Scam Alerts.
+    await AlertStore.instance.submitReport(
+      category: _type,
+      details: _details.text.trim(),
+    );
+    if (!mounted) return;
     await showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
         icon: const Icon(Icons.check_circle, color: UI.safe, size: 40),
         title: const Text('Thank you'),
         content: const Text(
-          'Your report helps protect others. Do not include personal '
-          'details like PINs or ID numbers.',
+          'Your report was added to Scam Alerts to help warn others. '
+          'Do not include personal details like PINs or ID numbers.',
         ),
         actions: [
           TextButton(

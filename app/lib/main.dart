@@ -3,14 +3,20 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'core/theme/ui.dart';
 import 'core/theme/theme_controller.dart';
+import 'features/auth/auth_screen.dart';
 import 'features/onboarding/onboarding_screen.dart';
 import 'features/shell/main_shell.dart';
+import 'services/alert_store.dart';
 import 'services/api_service.dart';
+import 'services/auth_service.dart';
 import 'services/scan_store.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // FIREBASE_HOOK: Call await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
   await ApiService.load();
+  await AuthService.instance.load();
+  await AlertStore.instance.load();
   await ScanStore.instance.load();
   await ThemeController.instance.load();
   var seenOnboarding = false;
@@ -32,13 +38,21 @@ class ScamShieldApp extends StatelessWidget {
       builder: (context, _) {
         final brightness = MediaQuery.platformBrightnessOf(context);
         ThemeController.instance.updatePlatformBrightness(brightness);
+        final Widget startScreen;
+        if (showOnboarding) {
+          startScreen = const OnboardingScreen();
+        } else if (!AuthService.instance.isSignedIn) {
+          startScreen = const AuthScreen();
+        } else {
+          startScreen = const MainShell();
+        }
         return MaterialApp(
           title: 'ScamShield AI',
           debugShowCheckedModeBanner: false,
           themeMode: ThemeController.instance.themeMode,
           theme: _theme(Brightness.light),
           darkTheme: _theme(Brightness.dark),
-          home: showOnboarding ? const OnboardingScreen() : const MainShell(),
+          home: startScreen,
         );
       },
     );

@@ -3,7 +3,9 @@ import 'package:flutter/material.dart';
 import '../../core/theme/ui.dart';
 import '../../core/theme/theme_controller.dart';
 import '../../services/api_service.dart';
+import '../../services/auth_service.dart';
 import '../../services/scan_store.dart';
+import '../auth/auth_screen.dart';
 import '../report/report_scam_screen.dart';
 
 class SettingsScreen extends StatefulWidget {
@@ -134,6 +136,80 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
               ],
             ),
+          ),
+          const SectionHeader('Account'),
+          ListenableBuilder(
+            listenable: AuthService.instance,
+            builder: (context, _) {
+              final user = AuthService.instance.currentUser;
+              final isGuest = user == null || user.isGuest;
+              return Container(
+                padding: const EdgeInsets.all(16),
+                decoration: UI.card(context: context),
+                child: Row(
+                  children: [
+                    CircleAvatar(
+                      backgroundColor: UI.primary.withAlpha(28),
+                      child: Icon(
+                        isGuest ? Icons.person_outline : Icons.person,
+                        color: UI.primary,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            isGuest ? 'Guest mode' : user.displayName,
+                            style: const TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          Text(
+                            isGuest
+                                ? 'Sign in to sync scans with Firebase'
+                                : user.email,
+                            style: TextStyle(
+                              fontSize: 13,
+                              color: UI.mutedFor(context),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    if (isGuest)
+                      FilledButton(
+                        style: FilledButton.styleFrom(
+                          minimumSize: const Size(0, 40),
+                          padding: const EdgeInsets.symmetric(horizontal: 14),
+                        ),
+                        onPressed: () => Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => const AuthScreen(popOnSuccess: true),
+                          ),
+                        ),
+                        child: const Text('Sign In'),
+                      )
+                    else
+                      TextButton(
+                        onPressed: () async {
+                          await AuthService.instance.signOut();
+                          if (!context.mounted) return;
+                          Navigator.of(context).pushAndRemoveUntil(
+                            MaterialPageRoute(
+                              builder: (_) => const AuthScreen(),
+                            ),
+                            (_) => false,
+                          );
+                        },
+                        child: const Text('Sign out'),
+                      ),
+                  ],
+                ),
+              );
+            },
           ),
           const SectionHeader('Appearance'),
           Container(

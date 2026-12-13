@@ -8,10 +8,11 @@ AI-powered mobile app (Mobile App Development semester project) that checks whet
 
 ## Project Architecture
 
-| Folder | Stack | Purpose |
+| Folder / Doc | Stack | Purpose |
 |---|---|---|
-| [`app/`](app/) | Flutter / Dart | Mobile UI (Home, Check, Alerts, Learn, History), Android Share-Sheet intake, and offline rule fallback (`LocalAnalyzer`) |
+| [`app/`](app/) | Flutter / Dart | Mobile UI (Auth, Home, Check, Alerts, Learn, History), ML Kit offline OCR, Android Share-Sheet intake, and offline rule fallback (`LocalAnalyzer`) |
 | [`backend/`](backend/) | FastAPI + scikit-learn + Tesseract OCR | Hybrid AI scoring (Word+Char TF-IDF Logistic Regression for text, 22-feature Random Forest for URLs, email header checks, OCR) |
+| [`FIREBASE_SETUP.md`](FIREBASE_SETUP.md) | Firebase Auth + Firestore | Step-by-step free Spark plan guide to connect the existing Login/Guest UI & live Alerts to Firebase |
 
 ---
 
