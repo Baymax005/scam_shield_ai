@@ -5,6 +5,7 @@ import '../../core/theme/theme_controller.dart';
 import '../../core/utils/time_ago.dart';
 import '../../models/scan_result.dart';
 import '../../services/scan_store.dart';
+import '../../widgets/scan_breakdown_chart.dart';
 import '../alerts/alert_data.dart';
 import '../alerts/alerts_screen.dart';
 import '../report/report_scam_screen.dart';
@@ -168,6 +169,15 @@ class DashboardScreen extends StatelessWidget {
                   ),
                 ],
               ),
+
+              if (store.total > 0) ...[
+                const SectionHeader('Scan breakdown'),
+                ScanBreakdownChart(
+                  safe: store.safe,
+                  suspicious: store.suspicious,
+                  scams: store.scams,
+                ),
+              ],
 
               const SectionHeader('Quick actions'),
               GridView.count(

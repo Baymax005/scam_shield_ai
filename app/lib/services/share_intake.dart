@@ -52,7 +52,8 @@ class ShareIntake {
         onShared();
         try {
           final xf = XFile(f.path);
-          final text = await OcrService.extractText(
+          final text = await OcrService.extractTextFromFile(
+            f.path,
             await xf.readAsBytes(),
             xf.name,
           );

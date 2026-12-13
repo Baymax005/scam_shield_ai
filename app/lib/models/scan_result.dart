@@ -57,6 +57,8 @@ class ScanResult {
   final String tip;
   final DateTime scannedAt;
   final String source; // 'server' (AI models) or 'on-device' (basic rules)
+  final bool mlUsed;
+  final int? mlConfidence;
 
   const ScanResult({
     required this.id,
@@ -67,31 +69,11 @@ class ScanResult {
     required this.tip,
     required this.scannedAt,
     this.source = 'on-device',
+    this.mlUsed = false,
+    this.mlConfidence,
   });
 
   Verdict get verdict => verdictFromScore(score);
-
-  /// Placeholder until the FastAPI /analyze endpoint exists (Step 3).
-  factory ScanResult.demo(String input) {
-    return ScanResult(
-      id: DateTime.now().microsecondsSinceEpoch.toString(),
-      input: input,
-      score: 87,
-      flags: const [
-        'Asks for your MPIN',
-        'Creates false urgency',
-        'Suspicious link (new domain)',
-      ],
-      explanation:
-          'Banks and wallets never ask for your PIN by message. The urgent '
-          'threat is a common pressure tactic used to make you act without '
-          'thinking.',
-      tip:
-          'Real banks never ask for your PIN, OTP or CNIC in a message. '
-          'Call the official helpline instead.',
-      scannedAt: DateTime.now(),
-    );
-  }
 
   Map<String, dynamic> toJson() => {
     'id': id,
@@ -102,6 +84,8 @@ class ScanResult {
     'tip': tip,
     'scannedAt': scannedAt.toIso8601String(),
     'source': source,
+    'mlUsed': mlUsed,
+    if (mlConfidence != null) 'mlConfidence': mlConfidence,
   };
 
   factory ScanResult.fromJson(Map<String, dynamic> j) => ScanResult(
@@ -113,5 +97,7 @@ class ScanResult {
     tip: j['tip'] as String,
     scannedAt: DateTime.parse(j['scannedAt'] as String),
     source: (j['source'] as String?) ?? 'on-device',
+    mlUsed: (j['mlUsed'] as bool?) ?? false,
+    mlConfidence: (j['mlConfidence'] as num?)?.round(),
   );
 }

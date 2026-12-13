@@ -49,6 +49,10 @@
 	</dict>
 	<key>UIApplicationSupportsIndirectInputEvents</key>
 	<true/>
+	<key>NSCameraUsageDescription</key>
+	<string>ScamShield AI uses the camera to scan suspicious messages from photos.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>ScamShield AI reads screenshots from your photo library to check them for scams.</string>
 	<key>UILaunchStoryboardName</key>
 	<string>LaunchScreen</string>
 	<key>UIMainStoryboardFile</key>

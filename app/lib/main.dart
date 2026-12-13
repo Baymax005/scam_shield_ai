@@ -1,19 +1,29 @@
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'core/theme/ui.dart';
 import 'core/theme/theme_controller.dart';
 import 'features/onboarding/onboarding_screen.dart';
+import 'features/shell/main_shell.dart';
+import 'services/api_service.dart';
 import 'services/scan_store.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await ApiService.load();
   await ScanStore.instance.load();
   await ThemeController.instance.load();
-  runApp(const ScamShieldApp());
+  var seenOnboarding = false;
+  try {
+    final prefs = await SharedPreferences.getInstance();
+    seenOnboarding = prefs.getBool('has_seen_onboarding') ?? false;
+  } catch (_) {}
+  runApp(ScamShieldApp(showOnboarding: !seenOnboarding));
 }
 
 class ScamShieldApp extends StatelessWidget {
-  const ScamShieldApp({super.key});
+  final bool showOnboarding;
+  const ScamShieldApp({super.key, this.showOnboarding = true});
 
   @override
   Widget build(BuildContext context) {
@@ -28,7 +38,7 @@ class ScamShieldApp extends StatelessWidget {
           themeMode: ThemeController.instance.themeMode,
           theme: _theme(Brightness.light),
           darkTheme: _theme(Brightness.dark),
-          home: const OnboardingScreen(),
+          home: showOnboarding ? const OnboardingScreen() : const MainShell(),
         );
       },
     );

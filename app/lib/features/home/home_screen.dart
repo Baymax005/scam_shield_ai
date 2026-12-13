@@ -102,16 +102,43 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _uploadScreenshot() async {
+    final source = await showModalBottomSheet<ImageSource>(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.photo_camera_outlined),
+              title: const Text('Take Photo (Camera)'),
+              subtitle: const Text('Point at a message or letter'),
+              onTap: () => Navigator.pop(ctx, ImageSource.camera),
+            ),
+            ListTile(
+              leading: const Icon(Icons.photo_library_outlined),
+              title: const Text('Choose from Gallery'),
+              subtitle: const Text('Pick a saved screenshot'),
+              onTap: () => Navigator.pop(ctx, ImageSource.gallery),
+            ),
+            const SizedBox(height: 8),
+          ],
+        ),
+      ),
+    );
+    if (source == null || !mounted) return;
+
     try {
       final file = await ImagePicker().pickImage(
-        source: ImageSource.gallery,
+        source: source,
         maxWidth: 2000,
         imageQuality: 90,
       );
       if (file == null) return; // user cancelled
       setState(() => _loading = true);
-      _snack('Reading text from the screenshot...');
-      final text = await OcrService.extractText(
+      _snack('Reading text from image...');
+      final text = await OcrService.extractTextFromFile(
+        file.path,
         await file.readAsBytes(),
         file.name,
       );

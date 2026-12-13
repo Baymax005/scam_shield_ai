@@ -1,4 +1,7 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/theme/ui.dart';
 
@@ -50,6 +53,90 @@ const _questions = <_Q>[
     true,
     'Real employers never charge you to hire you.',
   ),
+  _Q(
+    'EasyPaisa: Rs. 1,200 sent to Ali Raza. Fee Rs. 0.00. Remaining balance '
+        'Rs. 8,300.',
+    false,
+    'A genuine transaction confirmation with no suspicious links or credential requests.',
+  ),
+  _Q(
+    'Ehsaas Program Alert: Your CNIC is approved for Rs. 14,000 cash grant. '
+        'Send Rs. 950 registration fee via EasyPaisa to claim.',
+    true,
+    'Government relief programs never ask you to send money to receive funds.',
+  ),
+  _Q(
+    'Aapka JazzCash account 2 ghante mein block hone wala hai. Abhi apna MPIN '
+        'aur CNIC number reply karen.',
+    true,
+    'Roman Urdu scam impersonating JazzCash with an urgent threat and PIN request.',
+  ),
+  _Q(
+    'TCS: Your shipment #77482910 has been delivered to the consignee. Thank '
+        'you for using TCS Express.',
+    false,
+    'Normal courier delivery update with no suspicious URL or payment request.',
+  ),
+  _Q(
+    'Meezan Bank: Your internet banking will close tonight. Verify your '
+        'password and CNIC at http://meezan-login.online.',
+    true,
+    'Fake domain (.online) trying to steal your banking login and CNIC.',
+  ),
+  _Q(
+    'GitHub: A new SSH key was added to your account. If this was you, you '
+        'can ignore this email.',
+    false,
+    'Standard security notification that does not ask for passwords or fees.',
+  ),
+  _Q(
+    'Daraz Lucky Draw: You won an iPhone 15 Pro! Deposit Rs. 2,500 delivery '
+        'charges today to claim your prize.',
+    true,
+    'Asking for delivery or tax fees to unlock a prize is a classic advance-fee scam.',
+  ),
+  _Q(
+    'LESCO Alert: Your electricity bill of Rs. 6,420 for December is due on '
+        '24-Dec. Pay via your bank app.',
+    false,
+    'Routine bill notification telling you to use your own bank app instead of a risky link.',
+  ),
+  _Q(
+    'Bank Alfalah Security: Your card is locked. Call 03129876543 and share '
+        'the OTP sent to your phone to unlock.',
+    true,
+    'Banks never use private mobile numbers or ask you to read out an OTP.',
+  ),
+  _Q(
+    'Hi bro, are we still meeting at the library at 3 PM for the MAD project '
+        'presentation?',
+    false,
+    'Everyday conversation with no scam indicators.',
+  ),
+  _Q(
+    'SadaPay Warning: Someone tried to change your PIN. Forward the 6-digit '
+        'OTP code you just received to cancel.',
+    true,
+    'Scammers trigger a real OTP and trick you into forwarding it so they can take over.',
+  ),
+  _Q(
+    'Netflix Billing Failed: Update your credit card and CVV immediately at '
+        'http://netfliix-billing.top.',
+    true,
+    'Misspelled brand ("netfliix") combined with a risky .top domain and CVV request.',
+  ),
+  _Q(
+    'University Portal: Your semester fee challan is now available for '
+        'download on the official student portal.',
+    false,
+    'Informational notice directing you to the official portal without phishing links.',
+  ),
+  _Q(
+    'FBR Tax Refund: Submit your bank card CVV and expiry date at '
+        'http://fbr-refund.top to receive Rs. 32,000.',
+    true,
+    'Fake government refund lure on a .top domain asking for sensitive card CVV.',
+  ),
 ];
 
 const _lessons = <(String, String)>[
@@ -75,7 +162,7 @@ const _lessons = <(String, String)>[
   ),
 ];
 
-/// "Spot the Scam" mini game + quick lessons.
+/// "Spot the Scam" Daily 5 Challenge + Practice mode + quick lessons.
 class LearnScreen extends StatefulWidget {
   const LearnScreen({super.key});
 
@@ -84,42 +171,136 @@ class LearnScreen extends StatefulWidget {
 }
 
 class _LearnScreenState extends State<LearnScreen> {
+  static const _kBestStreak = 'learn_best_streak';
+  static const _kDailyStreak = 'learn_daily_streak';
+  static const _kLastDailyDate = 'learn_last_daily_date';
+  static const _kLastDailyScore = 'learn_last_daily_score';
+  static const _kTotalAnswered = 'learn_total_answered';
+  static const _kTotalCorrect = 'learn_total_correct';
+
   bool _started = false;
+  bool _isDailyMode = true;
+  List<_Q> _roundQuestions = const [];
   int _i = 0;
   int _score = 0;
   int _streak = 0;
   int _best = 0;
+  int _dailyStreak = 0;
+  String? _lastDailyDate;
+  int? _lastDailyScore;
+  int _totalAnswered = 0;
+  int _totalCorrect = 0;
   bool? _correct; // null = not answered yet
 
-  bool get _finished => _started && _i >= _questions.length;
+  @override
+  void initState() {
+    super.initState();
+    _loadProgress();
+  }
 
-  void _start() => setState(() {
-    _started = true;
-    _i = 0;
-    _score = 0;
-    _streak = 0;
-    _correct = null;
-  });
+  String _dateKey(DateTime dt) {
+    final m = dt.month.toString().padLeft(2, '0');
+    final d = dt.day.toString().padLeft(2, '0');
+    return '${dt.year}-$m-$d';
+  }
+
+  String get _today => _dateKey(DateTime.now());
+  String get _yesterday =>
+      _dateKey(DateTime.now().subtract(const Duration(days: 1)));
+
+  bool get _completedToday => _lastDailyDate == _today;
+  bool get _finished => _started && _i >= _roundQuestions.length;
+
+  Future<void> _loadProgress() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      if (!mounted) return;
+      setState(() {
+        _best = prefs.getInt(_kBestStreak) ?? 0;
+        _dailyStreak = prefs.getInt(_kDailyStreak) ?? 0;
+        _lastDailyDate = prefs.getString(_kLastDailyDate);
+        _lastDailyScore = prefs.getInt(_kLastDailyScore);
+        _totalAnswered = prefs.getInt(_kTotalAnswered) ?? 0;
+        _totalCorrect = prefs.getInt(_kTotalCorrect) ?? 0;
+      });
+    } catch (_) {}
+  }
+
+  Future<void> _saveProgress() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setInt(_kBestStreak, _best);
+      await prefs.setInt(_kDailyStreak, _dailyStreak);
+      if (_lastDailyDate != null) {
+        await prefs.setString(_kLastDailyDate, _lastDailyDate!);
+      }
+      if (_lastDailyScore != null) {
+        await prefs.setInt(_kLastDailyScore, _lastDailyScore!);
+      }
+      await prefs.setInt(_kTotalAnswered, _totalAnswered);
+      await prefs.setInt(_kTotalCorrect, _totalCorrect);
+    } catch (_) {}
+  }
+
+  List<_Q> _dailyFiveQuestions() {
+    final now = DateTime.now();
+    final seed = now.year * 10000 + now.month * 100 + now.day;
+    final pool = List<_Q>.from(_questions)..shuffle(math.Random(seed));
+    return pool.take(5).toList();
+  }
+
+  List<_Q> _randomFiveQuestions() {
+    final pool = List<_Q>.from(_questions)..shuffle(math.Random());
+    return pool.take(5).toList();
+  }
+
+  void _start({required bool daily}) {
+    setState(() {
+      _isDailyMode = daily;
+      _roundQuestions = daily ? _dailyFiveQuestions() : _randomFiveQuestions();
+      _started = true;
+      _i = 0;
+      _score = 0;
+      _streak = 0;
+      _correct = null;
+    });
+  }
 
   void _answer(bool saysScam) {
     if (_correct != null) return;
-    final ok = saysScam == _questions[_i].isScam;
+    final ok = saysScam == _roundQuestions[_i].isScam;
     setState(() {
       _correct = ok;
+      _totalAnswered++;
       if (ok) {
         _score++;
         _streak++;
+        _totalCorrect++;
         if (_streak > _best) _best = _streak;
       } else {
         _streak = 0;
       }
     });
+    _saveProgress();
   }
 
-  void _next() => setState(() {
-    _i++;
-    _correct = null;
-  });
+  void _next() {
+    final finishing = _i + 1 >= _roundQuestions.length;
+    setState(() {
+      _i++;
+      _correct = null;
+      if (finishing && _isDailyMode) {
+        if (_lastDailyDate != _today) {
+          _dailyStreak = _lastDailyDate == _yesterday ? _dailyStreak + 1 : 1;
+          _lastDailyDate = _today;
+        }
+        _lastDailyScore = _score;
+      }
+    });
+    if (finishing) {
+      _saveProgress();
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -146,10 +327,45 @@ class _LearnScreenState extends State<LearnScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Icon(Icons.radar, color: Colors.white, size: 40),
+              Row(
+                children: [
+                  const Icon(Icons.radar, color: Colors.white, size: 36),
+                  const Spacer(),
+                  if (_dailyStreak > 0)
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: Colors.white.withAlpha(35),
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(
+                            Icons.local_fire_department,
+                            color: Colors.amberAccent,
+                            size: 16,
+                          ),
+                          const SizedBox(width: 4),
+                          Text(
+                            '$_dailyStreak-day streak',
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontWeight: FontWeight.w700,
+                              fontSize: 12,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                ],
+              ),
               const SizedBox(height: 12),
               const Text(
-                'Test your scam radar',
+                'Daily 5 Challenge',
                 style: TextStyle(
                   color: Colors.white,
                   fontSize: 24,
@@ -158,9 +374,10 @@ class _LearnScreenState extends State<LearnScreen> {
               ),
               const SizedBox(height: 6),
               Text(
-                '${_questions.length} real-style messages. Decide: scam or '
-                'legit?',
-                style: const TextStyle(color: Colors.white70, fontSize: 16),
+                _completedToday
+                    ? 'Completed today: ${_lastDailyScore ?? 0}/5 · Play again or practice!'
+                    : 'Answer 5 real-style messages today. Decide: scam or legit?',
+                style: const TextStyle(color: Colors.white70, fontSize: 15),
               ),
               const SizedBox(height: 16),
               FilledButton.icon(
@@ -168,15 +385,27 @@ class _LearnScreenState extends State<LearnScreen> {
                   backgroundColor: UI.primaryDark,
                   foregroundColor: Colors.white,
                 ),
-                onPressed: _start,
-                icon: const Icon(Icons.play_arrow),
-                label: Text(_best > 0 ? 'Play again' : 'Start game'),
+                onPressed: () => _start(daily: true),
+                icon: Icon(_completedToday ? Icons.replay : Icons.play_arrow),
+                label: Text(
+                  _completedToday ? 'Replay Daily 5' : 'Start Daily 5',
+                ),
               ),
-              if (_best > 0) ...[
-                const SizedBox(height: 8),
+              const SizedBox(height: 10),
+              OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: Colors.white,
+                  side: const BorderSide(color: Colors.white54),
+                ),
+                onPressed: () => _start(daily: false),
+                icon: const Icon(Icons.shuffle),
+                label: const Text('Practice 5 random'),
+              ),
+              if (_best > 0 || _totalAnswered > 0) ...[
+                const SizedBox(height: 12),
                 Text(
-                  'Best streak: $_best',
-                  style: const TextStyle(color: Colors.white70),
+                  'Best streak: $_best · Total accuracy: $_totalCorrect/$_totalAnswered',
+                  style: const TextStyle(color: Colors.white70, fontSize: 13),
                 ),
               ],
             ],
@@ -209,7 +438,7 @@ class _LearnScreenState extends State<LearnScreen> {
   }
 
   Widget _question() {
-    final q = _questions[_i];
+    final q = _roundQuestions[_i];
     final answered = _correct != null;
 
     return ListView(
@@ -218,7 +447,7 @@ class _LearnScreenState extends State<LearnScreen> {
         ClipRRect(
           borderRadius: BorderRadius.circular(8),
           child: LinearProgressIndicator(
-            value: (_i + (answered ? 1 : 0)) / _questions.length,
+            value: (_i + (answered ? 1 : 0)) / _roundQuestions.length,
             minHeight: 8,
             backgroundColor: UI.border,
           ),
@@ -227,7 +456,7 @@ class _LearnScreenState extends State<LearnScreen> {
         Row(
           children: [
             Text(
-              'Question ${_i + 1} of ${_questions.length}',
+              '${_isDailyMode ? 'Daily 5' : 'Practice'} · ${_i + 1} of ${_roundQuestions.length}',
               style: TextStyle(color: UI.muted),
             ),
             const Spacer(),
@@ -248,7 +477,7 @@ class _LearnScreenState extends State<LearnScreen> {
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
             color: UI.surfaceFor(context),
-            borderRadius: BorderRadius.only(
+            borderRadius: const BorderRadius.only(
               topLeft: Radius.circular(4),
               topRight: Radius.circular(18),
               bottomLeft: Radius.circular(18),
@@ -343,7 +572,9 @@ class _LearnScreenState extends State<LearnScreen> {
           FilledButton(
             onPressed: _next,
             child: Text(
-              _i == _questions.length - 1 ? 'See results' : 'Next question',
+              _i == _roundQuestions.length - 1
+                  ? 'See results'
+                  : 'Next question',
             ),
           ),
         ],
@@ -352,7 +583,7 @@ class _LearnScreenState extends State<LearnScreen> {
   }
 
   Widget _result() {
-    final total = _questions.length;
+    final total = _roundQuestions.length;
     final title = _score >= total - 1
         ? 'Scam-proof!'
         : _score >= total ~/ 2
@@ -378,11 +609,14 @@ class _LearnScreenState extends State<LearnScreen> {
             ),
             const SizedBox(height: 4),
             Text(
-              'Best streak: $_best',
+              'Best streak: $_best · Daily streak: $_dailyStreak',
               style: TextStyle(color: UI.muted, fontSize: 16),
             ),
             const SizedBox(height: 24),
-            FilledButton(onPressed: _start, child: const Text('Play again')),
+            FilledButton(
+              onPressed: () => _start(daily: false),
+              child: const Text('Practice 5 more'),
+            ),
             const SizedBox(height: 8),
             TextButton(
               onPressed: () => setState(() => _started = false),

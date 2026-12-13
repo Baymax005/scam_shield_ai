@@ -19,6 +19,9 @@ class RiskGauge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final trackColor = AppColors.borderFor(context);
+    final secondaryText = AppColors.textSecondaryFor(context);
+
     return TweenAnimationBuilder<double>(
       tween: Tween<double>(begin: 0, end: score.clamp(0, 100) / 100),
       duration: const Duration(milliseconds: 600),
@@ -28,7 +31,11 @@ class RiskGauge extends StatelessWidget {
           width: width,
           height: width / 2 + 12,
           child: CustomPaint(
-            painter: _GaugePainter(progress: value, color: color),
+            painter: _GaugePainter(
+              progress: value,
+              color: color,
+              trackColor: trackColor,
+            ),
             child: Align(
               alignment: Alignment.bottomCenter,
               child: Column(
@@ -46,7 +53,7 @@ class RiskGauge extends StatelessWidget {
                     '/100',
                     style: TextStyle(
                       fontSize: 16,
-                      color: AppColors.textSecondary,
+                      color: secondaryText,
                     ),
                   ),
                 ],
@@ -62,8 +69,13 @@ class RiskGauge extends StatelessWidget {
 class _GaugePainter extends CustomPainter {
   final double progress;
   final Color color;
+  final Color trackColor;
 
-  _GaugePainter({required this.progress, required this.color});
+  _GaugePainter({
+    required this.progress,
+    required this.color,
+    required this.trackColor,
+  });
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -76,7 +88,7 @@ class _GaugePainter extends CustomPainter {
       ..style = PaintingStyle.stroke
       ..strokeWidth = stroke
       ..strokeCap = StrokeCap.round
-      ..color = AppColors.border;
+      ..color = trackColor;
 
     final fill = Paint()
       ..style = PaintingStyle.stroke
@@ -91,5 +103,7 @@ class _GaugePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _GaugePainter old) =>
-      old.progress != progress || old.color != color;
+      old.progress != progress ||
+      old.color != color ||
+      old.trackColor != trackColor;
 }

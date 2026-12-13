@@ -26,7 +26,7 @@ void main() {
   });
 
   test('detects the misspelled brand example', () {
-    final result = LocalAnalyzer.analyze('http://teuinet.com/wu');
+    final result = LocalAnalyzer.analyze('http://te1enet.com/wu');
 
     expect(
       result.flags,
