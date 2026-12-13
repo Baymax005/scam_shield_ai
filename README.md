@@ -42,6 +42,7 @@ Evaluation charts are stored in [`backend/models/charts/`](backend/models/charts
 | [`app/`](app/) | Flutter / Dart | Mobile & web client (Auth, Dashboard, Check, Alerts, Learn, History, Settings) |
 | [`backend/`](backend/) | FastAPI + scikit-learn + Tesseract | Hybrid AI scoring service, trained `.joblib` models, OCR, and feedback loop |
 | [`FIREBASE_SETUP.md`](FIREBASE_SETUP.md) | Firebase Auth + Firestore | Step-by-step guide to connect the existing Auth & Alerts stores to Firebase |
+| [`CHANGELOG.md`](CHANGELOG.md) | Release History | Versioned changelog from `v1.0.0` (initial prototype) through `v2.0.3` |
 
 ---
 
