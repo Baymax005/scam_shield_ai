@@ -10,13 +10,31 @@ import os
 
 import joblib
 import pandas as pd
+import sklearn
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.feature_extraction import DictVectorizer
-from sklearn.metrics import classification_report, confusion_matrix
+from sklearn.metrics import classification_report, confusion_matrix, roc_auc_score
 from sklearn.model_selection import train_test_split
 from sklearn.pipeline import Pipeline
 
 from app.ml_features import url_features
+
+
+def build_pipeline() -> Pipeline:
+    return Pipeline([
+        ("vec", DictVectorizer(sparse=False)),
+        (
+            "clf",
+            RandomForestClassifier(
+                n_estimators=300,
+                max_depth=24,
+                min_samples_leaf=2,
+                class_weight="balanced",
+                random_state=42,
+                n_jobs=-1,
+            ),
+        ),
+    ])
 
 
 def main() -> None:
@@ -25,8 +43,11 @@ def main() -> None:
     ap.add_argument("--out", default="models/url_model.joblib")
     args = ap.parse_args()
 
-    data = pd.concat([pd.read_csv(p)[["url", "label"]] for p in args.data],
-                     ignore_index=True).dropna().drop_duplicates(subset="url")
+    data = (
+        pd.concat([pd.read_csv(p)[["url", "label"]] for p in args.data], ignore_index=True)
+        .dropna()
+        .drop_duplicates(subset="url")
+    )
     data["label"] = data["label"].astype(int)
     print("class counts:\n", data["label"].value_counts().to_string())
 
@@ -36,22 +57,44 @@ def main() -> None:
         feats, y, test_size=0.2, stratify=y, random_state=42
     )
 
-    model = Pipeline([
-        ("vec", DictVectorizer(sparse=False)),
-        ("clf", RandomForestClassifier(n_estimators=300, class_weight="balanced",
-                                       random_state=42, n_jobs=-1)),
-    ])
+    model = build_pipeline()
     model.fit(X_tr, y_tr)
     pred = model.predict(X_te)
+    proba = model.predict_proba(X_te)[:, 1]
+    roc_auc = float(roc_auc_score(y_te, proba)) if len(set(y_te)) > 1 else None
+    cm = confusion_matrix(y_te, pred)
+
     print("\n=== TEST SET RESULTS (put these in your report) ===")
     print(classification_report(y_te, pred, target_names=["legit", "phishing"], digits=3))
-    print("confusion matrix [[TN FP] [FN TP]]:\n", confusion_matrix(y_te, pred))
+    print(f"ROC-AUC: {roc_auc:.4f}" if roc_auc is not None else "ROC-AUC: N/A")
+    print("confusion matrix [[TN FP] [FN TP]]:\n", cm)
 
     model.fit(feats, y)
-    os.makedirs(os.path.dirname(args.out), exist_ok=True)
+    vec = model.named_steps["vec"]
+    clf = model.named_steps["clf"]
+    feature_importances = {
+        name: round(float(imp), 4)
+        for name, imp in sorted(
+            zip(vec.get_feature_names_out(), clf.feature_importances_),
+            key=lambda x: x[1],
+            reverse=True,
+        )
+    }
+
+    os.makedirs(os.path.dirname(os.path.abspath(args.out)), exist_ok=True)
     joblib.dump(model, args.out)
-    with open(args.out.replace(".joblib", "_metrics.json"), "w") as f:
-        json.dump(classification_report(y_te, pred, output_dict=True), f, indent=2)
+    metrics = {
+        "sklearn_version": sklearn.__version__,
+        "total_rows": int(len(data)),
+        "train_rows": int(len(X_tr)),
+        "test_rows": int(len(X_te)),
+        "roc_auc": round(roc_auc, 4) if roc_auc is not None else None,
+        "confusion_matrix": cm.tolist(),
+        "feature_importances": feature_importances,
+        "classification_report": classification_report(y_te, pred, output_dict=True),
+    }
+    with open(args.out.replace(".joblib", "_metrics.json"), "w", encoding="utf-8") as f:
+        json.dump(metrics, f, indent=2)
     print(f"\nsaved model -> {args.out}")
 
 

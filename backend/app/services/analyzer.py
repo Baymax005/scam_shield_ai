@@ -23,11 +23,26 @@ def _r(p: str) -> re.Pattern:
     return re.compile(p, re.IGNORECASE | re.DOTALL)
 
 
+_PROTECTIVE_OTP_RE = _r(
+    r"\b(do not|don't|never)\s+share\b.{0,35}\b(otp|pin|mpin|code|password|passcode)\b"
+    r"|\b(otp|pin|mpin|code|password|passcode)\b.{0,35}\b(do not|don't|never)\s+share\b"
+)
+
+_SENSITIVE_FLAG = "Asks for sensitive personal or account details"
+
 RULES = [
-    Rule(_r(r"\b(pin|mpin|otp|password|cvv|cnic)\b"),
-         "Asks for sensitive personal or account details", 45,
-         "Banks and wallets never ask for your PIN, OTP, password or CNIC in a message.",
-         "Never share a PIN or OTP with anyone. Call the official helpline instead."),
+    Rule(
+        _r(
+            r"\b(share|send|reply|enter|provide|give|tell|submit|confirm|verify|type|forward|read out)\b"
+            r".{0,45}\b(pin|mpin|otp|password|cvv|cnic|verification code|passcode)\b"
+            r"|\b(pin|mpin|otp|password|cvv|cnic)\b"
+            r".{0,30}\b(required|needed|to verify|to unlock|to restore|to claim|with (our|the) agent|below|here)\b"
+        ),
+        _SENSITIVE_FLAG,
+        45,
+        "Banks and wallets never ask for your PIN, OTP, password or CNIC in a message.",
+        "Never share a PIN or OTP with anyone. Call the official helpline instead.",
+    ),
     Rule(_r(r"\b(immediately|urgent(ly)?|within \d+ (hours?|minutes?)|blocked|suspended|last warning|expires?)\b"),
          "Creates false urgency", 25,
          "Scammers add deadlines and threats to make you act before you think.",
@@ -40,6 +55,14 @@ RULES = [
          "Asks you to send money", 30,
          "Legitimate programs do not ask you to pay a fee to receive money.",
          "Never pay a fee to unlock a prize, parcel or payment."),
+    Rule(_r(r"\b(registration fee|training fee|security deposit|processing fee|release fee|customs fee|redelivery fee|tax charge)\b"),
+         "Asks for an upfront fee or charge", 30,
+         "Scammers frequently demand a small registration, processing or release fee before sending money or parcels.",
+         "Never pay an upfront fee for a job, prize, parcel or relief payment."),
+    Rule(_r(r"\b(call|whatsapp|contact)\b.{0,30}\b(03\d{2}[-\s]?\d{7}|\+92\s?3\d{2}|this number|private number|our agent)\b.{0,35}\b(claim|prize|approved|relief|bisp|ehsaas|reward|unlock|restore|job)\b"),
+         "Asks you to contact a private number to claim or unlock funds", 25,
+         "Official organizations do not ask you to call or WhatsApp a private mobile number to claim funds.",
+         "Verify only through the official organization helpline or website."),
     Rule(_r(r"\b(verify|confirm|update|validate)\b.{0,40}\b(account|details|information|identity|billing|payment)\b"),
          "Asks you to verify or update your account", 25,
          "Phishing messages often ask you to 'verify' or 'update' account details through a link.",
@@ -87,12 +110,26 @@ def email_checks(content: str) -> List[Tuple[str, int, str, str]]:
 
 def analyze(content: str, kind: str = "text") -> AnalyzeResponse:
     # ---- 1. rules (+ email header checks) ----
+    is_protective_otp = bool(_PROTECTIVE_OTP_RE.search(content))
     signals: List[Tuple[str, int, str, str]] = [
         (r.flag, r.weight, r.reason, r.tip) for r in RULES if r.pattern.search(content)
     ]
     if kind == "email" or re.search(r"^(from|subject):", content, re.I | re.M):
         signals += email_checks(content)
     rule_score = min(100, sum(w for _, w, _, _ in signals))
+    if (
+        not is_protective_otp
+        and re.search(r"\b(mpin|cvv|cnic)\b", content, re.I)
+        and rule_score > 0
+        and not any(s[0] == _SENSITIVE_FLAG for s in signals)
+    ):
+        signals.append((
+            "Mentions sensitive credentials in a risky context",
+            25,
+            "Sensitive details like MPIN, CVV or CNIC appear alongside suspicious wording.",
+            "Never share a PIN, CVV or CNIC with anyone. Call the official helpline instead.",
+        ))
+        rule_score = min(100, rule_score + 25)
 
     # ---- 2. links: weighted signals, reputation lookup, trained URL model ----
     if kind == "link":
@@ -101,6 +138,7 @@ def analyze(content: str, kind: str = "text") -> AnalyzeResponse:
         urls = extract_urls(content)
     url_weight_sum = 0
     url_model_score = 0
+    ml_used = False
     reputation_hit = False
     untrusted_link = False
     seen = set()
@@ -119,20 +157,28 @@ def analyze(content: str, kind: str = "text") -> AnalyzeResponse:
                             "Do not open this link."))
         p = ml_model.url_proba(u)
         if p is not None:
+            ml_used = True
             url_model_score = max(url_model_score, int(round(p * 100)))
-    url_score = max(url_model_score, min(90, url_weight_sum))
+    if url_model_score >= 60:
+        signals.append((
+            "AI link classifier flagged this URL as likely phishing",
+            url_model_score // 2,
+            "The trained URL model detected structural patterns common in phishing links.",
+            LINK_TIP,
+        ))
+    url_score = max(url_model_score, min(95, url_weight_sum))
     if reputation_hit:
         url_score = 100
-    # A link-only check is never "Safe" unless the site is recognised as official.
-    if kind == "link" and untrusted_link:
-        url_score = max(url_score, 40)
 
     # ---- 3. trained text model ----
     ml_score = 0
     if kind != "link":
         p = ml_model.text_proba(content)
         if p is not None:
+            ml_used = True
             ml_score = int(round(p * 100))
+            if is_protective_otp and not urls and rule_score == 0:
+                ml_score = min(ml_score, 25)
             if 40 <= ml_score < 60:
                 signals.append(("Wording is partly similar to scam messages", ml_score // 3,
                                 "Some of the wording resembles scam and phishing messages the AI model learned from.",
@@ -144,6 +190,7 @@ def analyze(content: str, kind: str = "text") -> AnalyzeResponse:
 
     final = min(100, max(rule_score + url_weight_sum, ml_score, url_score))
     signals.sort(key=lambda s: s[1], reverse=True)
+    ml_confidence = max(ml_score, url_model_score) if ml_used else None
 
     if signals and final > 33:
         explanation = " ".join(s[2] for s in signals[:3])
@@ -155,6 +202,10 @@ def analyze(content: str, kind: str = "text") -> AnalyzeResponse:
     elif kind == "link" and urls and not untrusted_link:
         explanation = "This is a recognized official website."
         tip = "Still make sure the address is typed exactly right before entering any details."
+    elif kind == "link" and urls and untrusted_link:
+        explanation = ("No common phishing patterns were found in this link, though it is "
+                       "not on the short list of pre-verified official websites.")
+        tip = LINK_TIP
     else:
         explanation = ("No common scam patterns were found. The message does not "
                        "ask for personal details, money or urgent action.")
@@ -166,4 +217,6 @@ def analyze(content: str, kind: str = "text") -> AnalyzeResponse:
         flags=[s[0] for s in signals[:6]],
         explanation=explanation,
         tip=tip,
+        ml_used=ml_used,
+        ml_confidence=ml_confidence,
     )

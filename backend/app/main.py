@@ -1,4 +1,5 @@
 import csv
+import json
 import os
 from datetime import datetime, timezone
 
@@ -51,6 +52,26 @@ def reload_models() -> dict:
     """Call after retraining so the running server picks up new models."""
     ml_model.reload_models()
     return ml_model.status()
+
+
+@app.get("/models/metrics")
+def model_metrics() -> dict:
+    """Returns loaded model status plus saved evaluation metrics if available."""
+    metrics = {}
+    for key, filename in (
+        ("text_model", "text_model_metrics.json"),
+        ("url_model", "url_model_metrics.json"),
+    ):
+        path = os.path.join(ml_model.MODEL_DIR, filename)
+        if os.path.exists(path):
+            try:
+                with open(path, "r", encoding="utf-8") as f:
+                    metrics[key] = json.load(f)
+            except Exception:
+                metrics[key] = {}
+        else:
+            metrics[key] = {}
+    return {"models": ml_model.status(), "metrics": metrics}
 
 
 MAX_IMAGE_BYTES = 6 * 1024 * 1024
