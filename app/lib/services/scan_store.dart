@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -31,8 +33,6 @@ class ScanStore extends ChangeNotifier {
   int get threats => scams + suspicious;
 
   Future<void> load() async {
-    // FIREBASE_HOOK: When FirebaseAuth.instance.currentUser is signed in (and not
-    // anonymous), also sync from users/{uid}/scans in Cloud Firestore.
     try {
       final prefs = await SharedPreferences.getInstance();
       _saveHistory = prefs.getBool(_kSave) ?? true;
@@ -47,13 +47,55 @@ class ScanStore extends ChangeNotifier {
     } catch (_) {
       _items.clear(); // unreadable saved data: start fresh instead of crashing
     }
+    final user = FirebaseAuth.instance.currentUser;
+    if (user != null && !user.isAnonymous) {
+      try {
+        final snapshot = await FirebaseFirestore.instance
+            .collection('users')
+            .doc(user.uid)
+            .collection('scans')
+            .orderBy('scannedAt', descending: true)
+            .get();
+        final remoteItems = snapshot.docs
+            .map((doc) => ScanResult.fromJson(doc.data()))
+            .toList();
+        final merged = <String, ScanResult>{};
+        for (final item in remoteItems) {
+          merged[item.id] = item;
+        }
+        for (final item in _items) {
+          merged.putIfAbsent(item.id, () => item);
+        }
+        _items
+          ..clear()
+          ..addAll(merged.values)
+          ..sort((a, b) => b.scannedAt.compareTo(a.scannedAt));
+        if (_items.length > _maxItems) {
+          _items.removeRange(_maxItems, _items.length);
+        }
+        await _persist();
+      } on FirebaseException {
+        // Keep the locally cached history when Firestore is unavailable.
+      }
+    }
     notifyListeners();
   }
 
   Future<void> add(ScanResult result) async {
     if (!_saveHistory) return;
-    // FIREBASE_HOOK: Write result.toJson() to
-    // FirebaseFirestore.instance.collection('users').doc(uid).collection('scans').doc(result.id).
+    final user = FirebaseAuth.instance.currentUser;
+    if (user != null && !user.isAnonymous) {
+      try {
+        await FirebaseFirestore.instance
+            .collection('users')
+            .doc(user.uid)
+            .collection('scans')
+            .doc(result.id)
+            .set(result.toJson());
+      } on FirebaseException {
+        // Keep the local history when Firestore is unavailable.
+      }
+    }
     _items.insert(0, result);
     if (_items.length > _maxItems) {
       _items.removeRange(_maxItems, _items.length);

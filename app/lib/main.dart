@@ -1,3 +1,4 @@
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -10,10 +11,11 @@ import 'services/alert_store.dart';
 import 'services/api_service.dart';
 import 'services/auth_service.dart';
 import 'services/scan_store.dart';
+import 'firebase_options.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  // FIREBASE_HOOK: Call await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
   await ApiService.load();
   await AuthService.instance.load();
   await AlertStore.instance.load();
