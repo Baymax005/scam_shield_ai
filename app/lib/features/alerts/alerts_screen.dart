@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/theme/ui.dart';
+import '../../services/alert_store.dart';
 import '../report/report_scam_screen.dart';
 import 'alert_data.dart';
 
@@ -57,8 +58,8 @@ void showAlertDetails(BuildContext context, ScamAlert a) {
           ),
           const SizedBox(height: 12),
           Text(
-            '${a.severity} risk  ·  ${a.reports} reports this week (demo)',
-            style: TextStyle(color: UI.muted, fontSize: 14),
+            '${a.severity} risk  ·  ${a.reports} ${a.reports == 1 ? 'report' : 'reports'}  ·  ${a.when}',
+            style: TextStyle(color: UI.mutedFor(context), fontSize: 14),
           ),
           const SectionHeader('How it works'),
           Text(a.howItWorks, style: const TextStyle(fontSize: 16, height: 1.4)),
@@ -84,10 +85,6 @@ class _AlertsScreenState extends State<AlertsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final items = scamAlerts
-        .where((a) => _category == 'All' || a.category == _category)
-        .toList();
-
     return Scaffold(
       appBar: AppBar(title: const Text('Scam Alerts')),
       floatingActionButton: FloatingActionButton.extended(
@@ -96,38 +93,46 @@ class _AlertsScreenState extends State<AlertsScreen> {
         icon: const Icon(Icons.add_alert),
         label: const Text('Report a scam'),
       ),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 0, 16, 96),
-        children: [
-          Text(
-            'Scams spreading right now. Tap one to learn how to spot it.',
-            style: TextStyle(fontSize: 16, color: UI.muted),
-          ),
-          const SizedBox(height: 12),
-          SizedBox(
-            height: 44,
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              itemCount: alertCategories.length,
-              separatorBuilder: (_, _) => const SizedBox(width: 8),
-              itemBuilder: (_, i) {
-                final c = alertCategories[i];
-                return ChoiceChip(
-                  label: Text(c),
-                  selected: _category == c,
-                  onSelected: (_) => setState(() => _category = c),
-                );
-              },
-            ),
-          ),
-          const SizedBox(height: 12),
-          if (items.isEmpty)
-            const Padding(
-              padding: EdgeInsets.all(32),
-              child: Center(child: Text('No alerts in this category.')),
-            ),
-          for (final a in items) AlertCard(alert: a),
-        ],
+      body: ListenableBuilder(
+        listenable: AlertStore.instance,
+        builder: (context, _) {
+          final items = AlertStore.instance.alerts
+              .where((a) => _category == 'All' || a.category == _category)
+              .toList();
+          return ListView(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 96),
+            children: [
+              Text(
+                'Scams spreading right now. Tap one to learn how to spot it.',
+                style: TextStyle(fontSize: 16, color: UI.mutedFor(context)),
+              ),
+              const SizedBox(height: 12),
+              SizedBox(
+                height: 44,
+                child: ListView.separated(
+                  scrollDirection: Axis.horizontal,
+                  itemCount: alertCategories.length,
+                  separatorBuilder: (_, _) => const SizedBox(width: 8),
+                  itemBuilder: (_, i) {
+                    final c = alertCategories[i];
+                    return ChoiceChip(
+                      label: Text(c),
+                      selected: _category == c,
+                      onSelected: (_) => setState(() => _category = c),
+                    );
+                  },
+                ),
+              ),
+              const SizedBox(height: 12),
+              if (items.isEmpty)
+                const Padding(
+                  padding: EdgeInsets.all(32),
+                  child: Center(child: Text('No alerts in this category.')),
+                ),
+              for (final a in items) AlertCard(alert: a),
+            ],
+          );
+        },
       ),
     );
   }

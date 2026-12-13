@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/theme/ui.dart';
+import '../../services/auth_service.dart';
+import '../auth/auth_screen.dart';
 import '../shell/main_shell.dart';
 
 class OnboardingScreen extends StatefulWidget {
@@ -34,9 +37,16 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     ),
   ];
 
-  void _finish() {
-    Navigator.of(context)
-        .pushReplacement(MaterialPageRoute(builder: (_) => const MainShell()));
+  Future<void> _finish() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool('has_seen_onboarding', true);
+    } catch (_) {}
+    if (!mounted) return;
+    final next = AuthService.instance.isSignedIn
+        ? const MainShell()
+        : const AuthScreen();
+    Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => next));
   }
 
   void _next() {

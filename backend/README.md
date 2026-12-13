@@ -1,16 +1,34 @@
-# ScamShield AI backend v0.2 (hybrid: rules + trained models)
+# ScamShield AI Backend
 
-    cd backend
-    python -m venv .venv
-    .venv\Scripts\activate
-    pip install -r requirements.txt
-    uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
+[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/Baymax005/scam_shield_ai/blob/main/backend/ml/ScamShield_Colab_Training.ipynb)
 
-GET  /health         -> {"status":"ok","models":{"text_model":bool,"url_model":bool}}
-POST /analyze        {"type":"text"|"link"|"email","content":"..."}
-POST /feedback       {"content":"...","correct_label":"scam"|"safe"}
-POST /reload-models  load newly trained models without restarting
+Hybrid FastAPI detection service combining trained scikit-learn models (`text_model.joblib` + `url_model.joblib`), rule/URL heuristics, email authentication checks, Google Safe Browsing (optional), and Tesseract OCR.
 
-Without trained models the API still works (rules + link heuristics + email header checks).
-With models in backend/models/, it also uses the learned text and URL models.
-See data/README.md for how to get data and train.
+## Local Setup
+
+```powershell
+cd backend
+python -m venv .venv
+.venv\Scripts\activate
+pip install -r requirements.txt
+uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
+```
+
+## Endpoints
+
+| Method | Path | Purpose |
+|---|---|---|
+| `GET` | `/health` | Returns server status, loaded models (`text_model`, `url_model`), and `ocr` availability |
+| `POST` | `/analyze` | Body: `{"type": "text" \| "link" \| "email", "content": "..."}` |
+| `POST` | `/ocr` | Multipart upload (`file`), returns `{"text": "..."}` (images are processed in memory and never stored) |
+| `POST` | `/feedback` | Body: `{"content": "...", "correct_label": "scam" \| "safe"}` |
+| `GET` | `/models/metrics` | Returns loaded model status and saved evaluation metrics |
+| `POST` | `/reload-models` | Reloads `.joblib` models from `backend/models/` without restarting |
+
+## Testing
+
+```powershell
+.venv\Scripts\pytest.exe -v
+```
+
+See [data/README.md](data/README.md) for datasets and retraining instructions.

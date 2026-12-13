@@ -1,11 +1,46 @@
-﻿.idea/
+﻿# Secrets & Environment
+.env
+.env.*
+*.pem
+*.key
+*service-account*.json
+*firebase-adminsdk*.json
+
+# Firebase & FlutterFire generated configs/logs
+.firebase/
+firebase-debug.log
+firestore-debug.log
+ui-debug.log
+app/android/app/google-services.json
+app/ios/Runner/GoogleService-Info.plist
+app/macos/Runner/GoogleService-Info.plist
+app/lib/firebase_options.dart
+
+# Android / Signing / Gradle
+*.jks
+*.keystore
+key.properties
+app/android/local.properties
+app/android/.gradle/
+app/android/.kotlin/
+
+# Python / Backend runtime
 venv/
 .venv/
 __pycache__/
 *.pyc
 .pytest_cache/
-.env
+backend/data/feedback.csv
+backend/data/text.csv
+backend/data/urls.csv
+
+# Flutter / IDE / OS
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
 build/
 .dart_tool/
 .flutter-plugins
 .flutter-plugins-dependencies
+*.log

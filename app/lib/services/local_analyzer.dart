@@ -18,15 +18,16 @@ class _Rule {
       sig = _Sig(flag, weight, reason, tip);
 }
 
-/// On-device checker (offline fallback). Same logic as the backend:
-/// a link is only "Safe" if the site is recognised as official.
-/// "No red flags found" is NOT treated as "safe" for unknown websites.
+/// On-device checker (offline fallback). Mirrors the backend rules, URL
+/// checks, and email header checks without penalizing legitimate websites.
 class LocalAnalyzer {
   LocalAnalyzer._();
 
   static const _linkTip =
       'Do not enter passwords or personal details on sites you cannot verify. '
       'Type the official address yourself.';
+
+  static const _sensitiveFlag = 'Asks for sensitive personal or account details';
 
   // Sites we positively recognise. Edit/extend (check each domain yourself).
   static const Set<String> _trusted = {
@@ -47,6 +48,15 @@ class LocalAnalyzer {
     'bbc.com',
     'stackoverflow.com',
     'flutter.dev',
+    'gov.uk',
+    'openai.com',
+    'coursera.org',
+    'udemy.com',
+    'reddit.com',
+    'zoom.us',
+    'dropbox.com',
+    'spotify.com',
+    'tiktok.com',
     'jazzcash.com.pk',
     'easypaisa.com.pk',
     'hbl.com',
@@ -57,6 +67,13 @@ class LocalAnalyzer {
     'pakpost.gov.pk',
     'bisp.gov.pk',
     'dawn.com',
+    'sadapay.pk',
+    'nayapay.com',
+    'bankalfalah.com',
+    'mcb.com.pk',
+    'tcsexpress.com',
+    'fbr.gov.pk',
+    'hec.gov.pk',
   };
   static const Set<String> _riskyTlds = {
     'xyz',
@@ -96,7 +113,12 @@ class LocalAnalyzer {
     'net.pk',
     'edu.pk',
     'co.uk',
+    'gov.uk',
+    'ac.uk',
+    'org.uk',
     'com.au',
+    'gov.au',
+    'edu.au',
   };
   static const List<String> _brands = [
     'jazzcash',
@@ -118,6 +140,44 @@ class LocalAnalyzer {
     'apple',
     'microsoft',
     'instagram',
+    'telenet',
+    'sadapay',
+    'nayapay',
+    'alfalah',
+    'mcb',
+    'askari',
+    'faysal',
+    'tcs',
+    'leopards',
+    'telenor',
+    'jazz',
+    'zong',
+    'ufone',
+    'ptcl',
+    'fbr',
+  ];
+  static const List<String> _govKeywords = [
+    'gov',
+    'nadra',
+    'bisp',
+    'ehsaas',
+    'fbr',
+    'hmrc',
+    'irs',
+    'tax',
+  ];
+  static const List<String> _lureKeywords = [
+    'pay',
+    'fine',
+    'verify',
+    'claim',
+    'refund',
+    'relief',
+    'fee',
+    'tax',
+    'grant',
+    'update',
+    'login',
   ];
   static const List<String> _keywords = [
     'login',
@@ -141,10 +201,20 @@ class LocalAnalyzer {
     caseSensitive: false,
   );
 
+  static final RegExp _protectiveOtpRe = RegExp(
+    r"\b(do not|don't|never)\s+share\b.{0,35}\b(otp|pin|mpin|code|password|passcode)\b"
+    r"|\b(otp|pin|mpin|code|password|passcode)\b.{0,35}\b(do not|don't|never)\s+share\b",
+    caseSensitive: false,
+    dotAll: true,
+  );
+
   static final List<_Rule> _rules = [
     _Rule(
-      r'\b(pin|mpin|otp|password|cvv|cnic)\b',
-      'Asks for sensitive personal or account details',
+      r'\b(share|send|reply|enter|provide|give|tell|submit|confirm|verify|type|forward|read out)\b'
+          r'.{0,45}\b(pin|mpin|otp|password|cvv|cnic|verification code|passcode)\b'
+          r'|\b(pin|mpin|otp|password|cvv|cnic)\b'
+          r'.{0,30}\b(required|needed|to verify|to unlock|to restore|to claim|with (our|the) agent|below|here)\b',
+      _sensitiveFlag,
       45,
       'Banks and wallets never ask for your PIN, OTP, password or CNIC in a message.',
       'Never share a PIN or OTP with anyone. Call the official helpline instead.',
@@ -169,6 +239,20 @@ class LocalAnalyzer {
       30,
       'Legitimate programs do not ask you to pay a fee to receive money.',
       'Never pay a fee to unlock a prize, parcel or payment.',
+    ),
+    _Rule(
+      r'\b(registration fee|training fee|security deposit|processing fee|release fee|customs fee|redelivery fee|tax charge)\b',
+      'Asks for an upfront fee or charge',
+      30,
+      'Scammers frequently demand a small registration, processing or release fee before sending money or parcels.',
+      'Never pay an upfront fee for a job, prize, parcel or relief payment.',
+    ),
+    _Rule(
+      r'\b(call|whatsapp|contact)\b.{0,30}\b(03\d{2}[-\s]?\d{7}|\+92\s?3\d{2}|this number|private number|our agent)\b.{0,35}\b(claim|prize|approved|relief|bisp|ehsaas|reward|unlock|restore|job)\b',
+      'Asks you to contact a private number to claim or unlock funds',
+      25,
+      'Official organizations do not ask you to call or WhatsApp a private mobile number to claim funds.',
+      'Verify only through the official organization helpline or website.',
     ),
     _Rule(
       r'\b(verify|confirm|update|validate)\b.{0,40}\b(account|details|information|identity|billing|payment)\b',
@@ -198,7 +282,30 @@ class LocalAnalyzer {
     return out;
   }
 
+  static String _rawHost(String url) {
+    var s = url.trim();
+    final schemeIdx = s.indexOf('://');
+    if (schemeIdx != -1) {
+      s = s.substring(schemeIdx + 3);
+    }
+    final endIdx = s.indexOf(RegExp(r'[/?#]'));
+    if (endIdx != -1) {
+      s = s.substring(0, endIdx);
+    }
+    final atIdx = s.lastIndexOf('@');
+    if (atIdx != -1) {
+      s = s.substring(atIdx + 1);
+    }
+    final colonIdx = s.lastIndexOf(':');
+    if (colonIdx != -1) {
+      s = s.substring(0, colonIdx);
+    }
+    return s.toLowerCase();
+  }
+
   static String _host(String url) {
+    final raw = _rawHost(url);
+    if (raw.isNotEmpty) return raw;
     final u = url.contains('://') ? url : 'http://$url';
     return (Uri.tryParse(u)?.host ?? '').toLowerCase();
   }
@@ -221,8 +328,29 @@ class LocalAnalyzer {
     return p.length >= 2 ? p[p.length - 2] : host;
   }
 
-  static bool _isTrusted(String url) =>
-      _trusted.contains(_registered(_host(url)));
+  static bool _hasNonAscii(String host) =>
+      host.runes.any((r) => r > 127);
+
+  static bool _isOfficialPublicDomain(String host) =>
+      host == 'gov.uk' ||
+      host.endsWith('.gov.uk') ||
+      host.endsWith('.gov.pk') ||
+      host.endsWith('.gov') ||
+      host.endsWith('.edu') ||
+      host.endsWith('.edu.pk') ||
+      host.endsWith('.ac.uk');
+
+  static bool _hasGovLure(String host, String lowerUrl, bool trusted) {
+    if (trusted || _isOfficialPublicDomain(host)) return false;
+    return _govKeywords.any(host.contains) &&
+        _lureKeywords.any(lowerUrl.contains);
+  }
+
+  static bool _isTrusted(String url) {
+    final host = _host(url);
+    return _trusted.contains(_registered(host)) ||
+        _isOfficialPublicDomain(host);
+  }
 
   static double _similarity(String a, String b) {
     if (a.isEmpty || b.isEmpty) return 0;
@@ -248,10 +376,30 @@ class LocalAnalyzer {
     final parts = host.split('.');
     final tld = parts.length > 1 ? parts.last : '';
     final main = _mainLabel(host);
-    final trusted = _trusted.contains(_registered(host));
+    final trusted = _isTrusted(url);
     final lower = url.toLowerCase();
     final out = <_Sig>[];
 
+    if (_hasNonAscii(host)) {
+      out.add(
+        const _Sig(
+          'Link uses look-alike non-standard characters (homograph)',
+          40,
+          'The website address uses disguised non-English characters to imitate a real website.',
+          _linkTip,
+        ),
+      );
+    }
+    if (_hasGovLure(host, lower, trusted)) {
+      out.add(
+        const _Sig(
+          'Imitates a government service with a payment or verification lure',
+          35,
+          'Official government websites do not ask for fines or verification on unrelated domains.',
+          _linkTip,
+        ),
+      );
+    }
     if (RegExp(r'^\d{1,3}(\.\d{1,3}){3}$').hasMatch(host)) {
       out.add(
         const _Sig(
@@ -351,25 +499,62 @@ class LocalAnalyzer {
         ),
       );
     }
-    if (!trusted) {
+    if (!trusted && _keywords.any(lower.contains)) {
       out.add(
         const _Sig(
-          'Website is not recognized as official',
+          'Link asks for login, verification or similar on an unrecognized site',
           20,
-          'This website is not on the list of verified official sites, so it could not be confirmed as safe.',
+          'Words like login or verify on an unfamiliar site are typical of phishing pages.',
           _linkTip,
         ),
       );
-      if (_keywords.any(lower.contains)) {
+    }
+    return out;
+  }
+
+  static String _emailDomain(String line) {
+    final m = RegExp(r'@([\w.-]+)').firstMatch(line);
+    return (m?.group(1) ?? '').toLowerCase();
+  }
+
+  static List<_Sig> _emailChecks(String content) {
+    final out = <_Sig>[];
+    final frm = RegExp(
+      r'^from:.*$',
+      caseSensitive: false,
+      multiLine: true,
+    ).firstMatch(content);
+    final rep = RegExp(
+      r'^reply-to:.*$',
+      caseSensitive: false,
+      multiLine: true,
+    ).firstMatch(content);
+    if (frm != null && rep != null) {
+      final a = _emailDomain(frm.group(0)!);
+      final b = _emailDomain(rep.group(0)!);
+      if (a.isNotEmpty && b.isNotEmpty && a != b) {
         out.add(
           const _Sig(
-            'Link asks for login, verification or similar on an unrecognized site',
-            15,
-            'Words like login or verify on an unfamiliar site are typical of phishing pages.',
-            _linkTip,
+            'Reply address differs from the sender',
+            30,
+            'Replies would go to a different domain than the one that sent the email.',
+            'Do not reply. Contact the company using its official website.',
           ),
         );
       }
+    }
+    if (RegExp(
+      r'\b(spf|dkim|dmarc)\s*=\s*(fail|softfail)\b',
+      caseSensitive: false,
+    ).hasMatch(content)) {
+      out.add(
+        const _Sig(
+          'Sender failed email authentication checks',
+          40,
+          'The email did not pass sender verification, so it may be forged.',
+          'Treat the email as fake and do not open attachments or links.',
+        ),
+      );
     }
     return out;
   }
@@ -379,6 +564,7 @@ class LocalAnalyzer {
     final text = content.trim();
     final isLink = !RegExp(r'\s').hasMatch(text) && text.contains('.');
     final urls = isLink ? <String>[text] : _extractUrls(text);
+    final isProtectiveOtp = _protectiveOtpRe.hasMatch(text);
 
     final signals = <_Sig>[];
     var ruleScore = 0;
@@ -388,6 +574,29 @@ class LocalAnalyzer {
           signals.add(r.sig);
           ruleScore += r.sig.weight;
         }
+      }
+      if (RegExp(
+        r'^(from|subject|reply-to):',
+        caseSensitive: false,
+        multiLine: true,
+      ).hasMatch(text)) {
+        for (final s in _emailChecks(text)) {
+          signals.add(s);
+          ruleScore += s.weight;
+        }
+      }
+      if (!isProtectiveOtp &&
+          RegExp(r'\b(mpin|cvv|cnic)\b', caseSensitive: false).hasMatch(text) &&
+          ruleScore > 0 &&
+          !signals.any((s) => s.flag == _sensitiveFlag)) {
+        const ctxSig = _Sig(
+          'Mentions sensitive credentials in a risky context',
+          25,
+          'Sensitive details like MPIN, CVV or CNIC appear alongside suspicious wording.',
+          'Never share a PIN, CVV or CNIC with anyone. Call the official helpline instead.',
+        );
+        signals.add(ctxSig);
+        ruleScore += ctxSig.weight;
       }
     }
 
@@ -404,10 +613,7 @@ class LocalAnalyzer {
       }
     }
 
-    var score = ruleScore + urlSum;
-    // A link-only check is never "Safe" unless the site is recognised as official.
-    if (isLink && untrusted) score = math.max(score, 40);
-    score = math.min(100, score);
+    var score = math.min(100, ruleScore + urlSum);
 
     signals.sort((a, b) => b.weight.compareTo(a.weight));
 
@@ -427,6 +633,11 @@ class LocalAnalyzer {
       tip =
           'Still make sure the address is typed exactly right before '
           'entering any details.';
+    } else if (isLink && urls.isNotEmpty && untrusted) {
+      explanation =
+          'No common phishing patterns were found in this link, though it is '
+          'not on the short list of pre-verified official websites.';
+      tip = _linkTip;
     } else {
       explanation =
           'No common scam patterns were found. The message does not '

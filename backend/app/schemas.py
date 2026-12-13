@@ -1,4 +1,4 @@
-from typing import List, Literal
+from typing import List, Literal, Optional
 
 from pydantic import BaseModel, Field, field_validator
 
@@ -24,6 +24,8 @@ class AnalyzeResponse(BaseModel):
     flags: List[str]  # most severe first, max 6
     explanation: str
     tip: str
+    ml_used: bool = False
+    ml_confidence: Optional[int] = None
 
 
 class FeedbackRequest(BaseModel):

@@ -27,6 +27,12 @@ def test_legit_bank_alert_not_scam():
     assert body["verdict"] != "scam"
 
 
+def test_legit_otp_warning_safe():
+    body = post("Your OTP is 482913. Do not share it with anyone.")
+    assert body["verdict"] == "safe"
+    assert body["score"] <= 33
+
+
 def test_new_phishing_without_old_keywords_is_flagged():
     body = post("Unusual sign-in detected on your account. Confirm your identity at "
                 "http://secure-hbl-login.xyz/verify")
@@ -41,11 +47,42 @@ def test_real_brand_link_safe():
     assert post("https://www.jazzcash.com.pk/", "link")["verdict"] == "safe"
 
 
+def test_legit_gov_uk_safe():
+    body = post("https://www.gov.uk", "link")
+    assert body["verdict"] == "safe"
+    assert body["score"] <= 33
+
+
+def test_homograph_link_flagged():
+    body = post("http://gоogle.com", "link")
+    assert body["score"] >= 34
+    assert "Link uses look-alike non-standard characters (homograph)" in body["flags"]
+
+
+def test_fake_gov_lure_flagged():
+    body = post("https://gov-uk-payment-fine-verify.com", "link")
+    assert body["score"] >= 34
+    assert "Imitates a government service with a payment or verification lure" in body["flags"]
+
+
 def test_email_spoof_flagged():
     mail = ("From: Support <help@paypal.com>\nReply-To: <claims@mail-pay.xyz>\n"
             "Authentication-Results: spf=fail\nSubject: Account notice\n\n"
             "Please verify your account details at http://paypal-secure.top/login")
     assert post(mail, "email")["verdict"] in ("suspicious", "scam")
+
+
+def test_models_metrics_endpoint():
+    r = client.get("/models/metrics")
+    assert r.status_code == 200
+    data = r.json()
+    assert "models" in data
+    assert "metrics" in data
+
+
+def test_analyze_includes_ml_used():
+    body = post("Hello, meeting at 3 PM.")
+    assert isinstance(body["ml_used"], bool)
 
 
 def test_validation():

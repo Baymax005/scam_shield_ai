@@ -4,8 +4,9 @@ import '../../core/theme/ui.dart';
 import '../../core/theme/theme_controller.dart';
 import '../../core/utils/time_ago.dart';
 import '../../models/scan_result.dart';
+import '../../services/alert_store.dart';
 import '../../services/scan_store.dart';
-import '../alerts/alert_data.dart';
+import '../../widgets/scan_breakdown_chart.dart';
 import '../alerts/alerts_screen.dart';
 import '../report/report_scam_screen.dart';
 import '../result/result_screen.dart';
@@ -169,6 +170,15 @@ class DashboardScreen extends StatelessWidget {
                 ],
               ),
 
+              if (store.total > 0) ...[
+                const SectionHeader('Scan breakdown'),
+                ScanBreakdownChart(
+                  safe: store.safe,
+                  suspicious: store.suspicious,
+                  scams: store.scams,
+                ),
+              ],
+
               const SectionHeader('Quick actions'),
               GridView.count(
                 crossAxisCount: 2,
@@ -244,7 +254,11 @@ class DashboardScreen extends StatelessWidget {
                 action: 'See all',
                 onAction: () => onNavigate(2),
               ),
-              AlertCard(alert: scamAlerts.first),
+              ListenableBuilder(
+                listenable: AlertStore.instance,
+                builder: (context, _) =>
+                    AlertCard(alert: AlertStore.instance.alerts.first),
+              ),
 
               const SectionHeader('Tip of the day'),
               Container(

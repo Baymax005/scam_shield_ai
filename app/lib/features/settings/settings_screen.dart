@@ -2,7 +2,10 @@ import 'package:flutter/material.dart';
 
 import '../../core/theme/ui.dart';
 import '../../core/theme/theme_controller.dart';
+import '../../services/api_service.dart';
+import '../../services/auth_service.dart';
 import '../../services/scan_store.dart';
+import '../auth/auth_screen.dart';
 import '../report/report_scam_screen.dart';
 
 class SettingsScreen extends StatefulWidget {
@@ -13,6 +16,45 @@ class SettingsScreen extends StatefulWidget {
 }
 
 class _SettingsScreenState extends State<SettingsScreen> {
+  late final TextEditingController _urlController;
+  ServerStatus? _serverStatus;
+  bool _checkingServer = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _urlController = TextEditingController(text: ApiService.baseUrl);
+    _checkServer();
+  }
+
+  @override
+  void dispose() {
+    _urlController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _checkServer() async {
+    if (!mounted) return;
+    setState(() => _checkingServer = true);
+    final status = await ApiService.checkHealth();
+    if (!mounted) return;
+    setState(() {
+      _serverStatus = status;
+      _checkingServer = false;
+    });
+  }
+
+  Future<void> _saveAndTestUrl() async {
+    await ApiService.setBaseUrl(_urlController.text);
+    _urlController.text = ApiService.baseUrl;
+    await _checkServer();
+  }
+
+  Future<void> _applyPreset(String url) async {
+    _urlController.text = url;
+    await _saveAndTestUrl();
+  }
+
   Future<void> _clearHistory() async {
     final ok = await showDialog<bool>(
       context: context,
@@ -41,6 +83,23 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final status = _serverStatus;
+    final Color statusColor;
+    final String statusLabel;
+    if (_checkingServer && status == null) {
+      statusColor = UI.warn;
+      statusLabel = 'Checking server...';
+    } else if (status == null || !status.online) {
+      statusColor = UI.danger;
+      statusLabel = 'Server unreachable — using offline rules';
+    } else if (status.hasAiModels) {
+      statusColor = UI.safe;
+      statusLabel = 'Connected (AI models active)';
+    } else {
+      statusColor = UI.warn;
+      statusLabel = 'Connected (rules only)';
+    }
+
     return Scaffold(
       appBar: AppBar(title: const Text('Settings')),
       body: ListView(
@@ -51,29 +110,106 @@ class _SettingsScreenState extends State<SettingsScreen> {
             decoration: UI.card(context: context),
             child: Row(
               children: [
-                CircleAvatar(
+                const CircleAvatar(
                   radius: 26,
                   backgroundColor: UI.primary,
-                  child: const Icon(Icons.shield, color: Colors.white),
+                  child: Icon(Icons.shield, color: Colors.white),
                 ),
                 const SizedBox(width: 14),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
+                      const Text(
                         'ScamShield AI',
                         style: TextStyle(
                           fontSize: 18,
                           fontWeight: FontWeight.w700,
                         ),
                       ),
-                      Text('Version 0.1.0', style: TextStyle(color: UI.muted)),
+                      Text(
+                        'Version 1.0.0',
+                        style: TextStyle(color: UI.mutedFor(context)),
+                      ),
                     ],
                   ),
                 ),
               ],
             ),
+          ),
+          const SectionHeader('Account'),
+          ListenableBuilder(
+            listenable: AuthService.instance,
+            builder: (context, _) {
+              final user = AuthService.instance.currentUser;
+              final isGuest = user == null || user.isGuest;
+              return Container(
+                padding: const EdgeInsets.all(16),
+                decoration: UI.card(context: context),
+                child: Row(
+                  children: [
+                    CircleAvatar(
+                      backgroundColor: UI.primary.withAlpha(28),
+                      child: Icon(
+                        isGuest ? Icons.person_outline : Icons.person,
+                        color: UI.primary,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            isGuest ? 'Guest mode' : user.displayName,
+                            style: const TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          Text(
+                            isGuest
+                                ? 'Sign in to sync scans with Firebase'
+                                : user.email,
+                            style: TextStyle(
+                              fontSize: 13,
+                              color: UI.mutedFor(context),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    if (isGuest)
+                      FilledButton(
+                        style: FilledButton.styleFrom(
+                          minimumSize: const Size(0, 40),
+                          padding: const EdgeInsets.symmetric(horizontal: 14),
+                        ),
+                        onPressed: () => Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => const AuthScreen(popOnSuccess: true),
+                          ),
+                        ),
+                        child: const Text('Sign In'),
+                      )
+                    else
+                      TextButton(
+                        onPressed: () async {
+                          await AuthService.instance.signOut();
+                          if (!context.mounted) return;
+                          Navigator.of(context).pushAndRemoveUntil(
+                            MaterialPageRoute(
+                              builder: (_) => const AuthScreen(),
+                            ),
+                            (_) => false,
+                          );
+                        },
+                        child: const Text('Sign out'),
+                      ),
+                  ],
+                ),
+              );
+            },
           ),
           const SectionHeader('Appearance'),
           Container(
@@ -109,6 +245,100 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   },
                 );
               },
+            ),
+          ),
+          const SectionHeader('AI server'),
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: UI.card(context: context),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      width: 10,
+                      height: 10,
+                      decoration: BoxDecoration(
+                        color: statusColor,
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        statusLabel,
+                        style: const TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                    if (_checkingServer)
+                      const SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      ),
+                  ],
+                ),
+                if (status != null &&
+                    status.online &&
+                    (status.textF1 != null || status.urlF1 != null)) ...[
+                  const SizedBox(height: 10),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 6,
+                    children: [
+                      if (status.textF1 != null)
+                        Chip(
+                          label: Text(
+                            'Text AI F1 ${(status.textF1! * 100).toStringAsFixed(1)}%',
+                          ),
+                          visualDensity: VisualDensity.compact,
+                        ),
+                      if (status.urlF1 != null)
+                        Chip(
+                          label: Text(
+                            'URL AI F1 ${(status.urlF1! * 100).toStringAsFixed(1)}%',
+                          ),
+                          visualDensity: VisualDensity.compact,
+                        ),
+                    ],
+                  ),
+                ],
+                const SizedBox(height: 12),
+                TextField(
+                  controller: _urlController,
+                  keyboardType: TextInputType.url,
+                  decoration: const InputDecoration(
+                    labelText: 'Backend URL',
+                    hintText: 'http://10.0.2.2:8000',
+                    prefixIcon: Icon(Icons.dns_outlined),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 6,
+                  children: [
+                    ActionChip(
+                      label: const Text('Emulator 10.0.2.2'),
+                      onPressed: () => _applyPreset('http://10.0.2.2:8000'),
+                    ),
+                    ActionChip(
+                      label: const Text('Localhost 127.0.0.1'),
+                      onPressed: () => _applyPreset('http://127.0.0.1:8000'),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                FilledButton.icon(
+                  onPressed: _checkingServer ? null : _saveAndTestUrl,
+                  icon: const Icon(Icons.refresh),
+                  label: const Text('Save & Test'),
+                ),
+              ],
             ),
           ),
           const SectionHeader('Privacy'),
@@ -186,7 +416,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               'If you lost money, contact your bank or wallet provider '
               'immediately.',
               textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 13, color: UI.muted),
+              style: TextStyle(fontSize: 13, color: UI.mutedFor(context)),
             ),
           ),
         ],

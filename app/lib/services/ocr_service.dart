@@ -1,10 +1,11 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
 import 'api_service.dart';
+import 'mlkit_ocr_stub.dart' if (dart.library.io) 'mlkit_ocr_io.dart';
 
 class OcrException implements Exception {
   final String message;
@@ -13,10 +14,30 @@ class OcrException implements Exception {
   String toString() => message;
 }
 
-/// Sends a screenshot to YOUR backend (/ocr), which reads the text.
-/// Works on Chrome and on phones. The image is not stored by the server.
+/// Reads text from a screenshot or camera photo.
+/// On Android/iOS, tries Google ML Kit on-device OCR first (works offline).
+/// On Chrome/desktop (or if ML Kit fails), sends to the backend (/ocr).
 class OcrService {
   OcrService._();
+
+  static bool get supportsOnDeviceOcr =>
+      !kIsWeb &&
+      (defaultTargetPlatform == TargetPlatform.android ||
+          defaultTargetPlatform == TargetPlatform.iOS);
+
+  static Future<String> extractTextFromFile(
+    String path,
+    Uint8List bytes,
+    String filename,
+  ) async {
+    if (supportsOnDeviceOcr && path.isNotEmpty) {
+      final onDevice = await extractTextWithMlKit(path);
+      if (onDevice != null && onDevice.trim().isNotEmpty) {
+        return onDevice.trim();
+      }
+    }
+    return extractText(bytes, filename);
+  }
 
   static Future<String> extractText(Uint8List bytes, String filename) async {
     try {
@@ -53,7 +74,9 @@ class OcrService {
       );
     } catch (_) {
       throw OcrException(
-        'Cannot reach the server. Start the backend to read screenshots.',
+        supportsOnDeviceOcr
+            ? 'Could not read text on-device and server is unreachable.'
+            : 'Cannot reach the server. Start the backend to read screenshots.',
       );
     }
   }

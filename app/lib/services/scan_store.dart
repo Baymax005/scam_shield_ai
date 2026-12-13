@@ -31,6 +31,8 @@ class ScanStore extends ChangeNotifier {
   int get threats => scams + suspicious;
 
   Future<void> load() async {
+    // FIREBASE_HOOK: When FirebaseAuth.instance.currentUser is signed in (and not
+    // anonymous), also sync from users/{uid}/scans in Cloud Firestore.
     try {
       final prefs = await SharedPreferences.getInstance();
       _saveHistory = prefs.getBool(_kSave) ?? true;
@@ -50,6 +52,8 @@ class ScanStore extends ChangeNotifier {
 
   Future<void> add(ScanResult result) async {
     if (!_saveHistory) return;
+    // FIREBASE_HOOK: Write result.toJson() to
+    // FirebaseFirestore.instance.collection('users').doc(uid).collection('scans').doc(result.id).
     _items.insert(0, result);
     if (_items.length > _maxItems) {
       _items.removeRange(_maxItems, _items.length);

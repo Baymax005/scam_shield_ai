@@ -1,13 +1,12 @@
 import 'package:flutter/material.dart';
 
-import '../../core/constants/safety_tips.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/utils/time_ago.dart';
 import '../../models/scan_result.dart';
 import '../../services/scan_store.dart';
 import '../result/result_screen.dart';
 
-/// Screen 3: Scan History and Safety Guide.
+/// Screen 3: Scan History.
 class HistoryScreen extends StatefulWidget {
   const HistoryScreen({super.key});
 
@@ -67,34 +66,6 @@ class _HistoryScreenState extends State<HistoryScreen> {
     if (ok == true) await _store.clear();
   }
 
-  void _showTip(SafetyTip tip) {
-    showModalBottomSheet<void>(
-      context: context,
-      showDragHandle: true,
-      builder: (ctx) => Padding(
-        padding: const EdgeInsets.fromLTRB(24, 8, 24, 32),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Icon(tip.icon, color: AppColors.primary),
-                const SizedBox(width: 8),
-                Text(
-                  tip.title,
-                  style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            Text(tip.body, style: const TextStyle(fontSize: 16)),
-          ],
-        ),
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final visible = _visible;
@@ -151,54 +122,6 @@ class _HistoryScreenState extends State<HistoryScreen> {
               _emptyState(textTheme)
             else
               ...visible.map(_historyCard),
-
-            const SizedBox(height: 16),
-            Text(
-              'Safety Guide',
-              style: textTheme.titleLarge?.copyWith(
-                fontSize: 20,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-            const SizedBox(height: 12),
-            SizedBox(
-              height: 120,
-              child: ListView.separated(
-                scrollDirection: Axis.horizontal,
-                itemCount: safetyTips.length,
-                separatorBuilder: (_, _) => const SizedBox(width: 12),
-                itemBuilder: (_, i) {
-                  final tip = safetyTips[i];
-                  return InkWell(
-                    borderRadius: BorderRadius.circular(12),
-                    onTap: () => _showTip(tip),
-                    child: Container(
-                      width: 140,
-                      padding: const EdgeInsets.all(16),
-                      decoration: BoxDecoration(
-                        color: AppColors.surfaceFor(context),
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: AppColors.borderFor(context)),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Icon(tip.icon, color: AppColors.primary, size: 28),
-                          Text(
-                            tip.title,
-                            style: TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  );
-                },
-              ),
-            ),
           ],
         ),
       ),
@@ -208,10 +131,14 @@ class _HistoryScreenState extends State<HistoryScreen> {
   Widget _emptyState(TextTheme textTheme) {
     final noScansAtAll = _store.total == 0;
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 32),
+      padding: const EdgeInsets.symmetric(vertical: 48),
       child: Column(
         children: [
-          Icon(Icons.shield_outlined, size: 64, color: AppColors.textSecondary),
+          Icon(
+            Icons.shield_outlined,
+            size: 64,
+            color: AppColors.textSecondaryFor(context),
+          ),
           const SizedBox(height: 12),
           Text(
             noScansAtAll
@@ -260,7 +187,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Container(width: 6, color: r.verdict.color), // colour stripe
+                  Container(width: 6, color: r.verdict.color),
                   Expanded(
                     child: Padding(
                       padding: const EdgeInsets.all(16),
@@ -277,7 +204,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                               const SizedBox(width: 6),
                               Text(
                                 '${r.score}',
-                                style: TextStyle(
+                                style: const TextStyle(
                                   fontSize: 18,
                                   fontWeight: FontWeight.w800,
                                 ),
@@ -298,7 +225,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                             '${r.verdict.label} · ${timeAgo(r.scannedAt)}',
                             style: TextStyle(
                               fontSize: 14,
-                              color: AppColors.textSecondary,
+                              color: AppColors.textSecondaryFor(context),
                             ),
                           ),
                         ],

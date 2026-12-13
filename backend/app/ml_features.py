@@ -16,10 +16,23 @@ SHORTENERS = {"bit.ly", "tinyurl.com", "t.co", "cutt.ly", "is.gd", "goo.gl", "rb
 KEYWORDS = ["login", "verify", "update", "secure", "account", "confirm",
             "bank", "wallet", "claim", "reward", "track", "parcel", "signin", "password"]
 # Brands scammers imitate. Add more local brands here.
-BRANDS = ["jazzcash", "easypaisa", "hbl", "ubl", "meezan", "paypal", "google",
-          "facebook", "whatsapp", "pakistanpost", "daraz", "nadra", "bisp",
-          "ehsaas", "netflix", "amazon", "apple", "microsoft", "instagram"]
-SECOND_LEVEL = {"com.pk", "org.pk", "gov.pk", "net.pk", "edu.pk", "co.uk", "com.au"}
+BRANDS = [
+    "jazzcash", "easypaisa", "hbl", "ubl", "meezan", "paypal", "google",
+    "facebook", "whatsapp", "pakistanpost", "daraz", "nadra", "bisp",
+    "ehsaas", "netflix", "amazon", "apple", "microsoft", "instagram",
+    "telenet", "sadapay", "nayapay", "alfalah", "mcb", "askari", "faysal",
+    "tcs", "leopards", "telenor", "jazz", "zong", "ufone", "ptcl", "fbr",
+]
+SECOND_LEVEL = {
+    "com.pk", "org.pk", "gov.pk", "net.pk", "edu.pk",
+    "co.uk", "gov.uk", "ac.uk", "org.uk",
+    "com.au", "gov.au", "edu.au",
+}
+_GOV_KEYWORDS = ("gov", "nadra", "bisp", "ehsaas", "fbr", "hmrc", "irs", "tax")
+_LURE_KEYWORDS = (
+    "pay", "fine", "verify", "claim", "refund", "relief",
+    "fee", "tax", "grant", "update", "login",
+)
 
 
 def normalize(text: str) -> str:
@@ -62,6 +75,25 @@ def _main_label(host: str) -> str:
     return parts[-2] if len(parts) >= 2 else host
 
 
+def has_non_ascii(host: str) -> bool:
+    return any(ord(c) > 127 for c in host)
+
+
+def is_official_public_domain(host: str) -> bool:
+    return host == "gov.uk" or host.endswith(
+        (".gov.uk", ".gov.pk", ".gov", ".edu", ".edu.pk", ".ac.uk")
+    )
+
+
+def has_gov_lure(host: str, full_url: str, trusted: bool) -> bool:
+    if trusted or is_official_public_domain(host):
+        return False
+    lower = full_url.lower()
+    return any(g in host for g in _GOV_KEYWORDS) and any(
+        lure in lower for lure in _LURE_KEYWORDS
+    )
+
+
 def url_features(url: str) -> Dict[str, float]:
     u, p, host = _parse(url)
     parts = host.split(".")
@@ -76,6 +108,10 @@ def url_features(url: str) -> Dict[str, float]:
         for b in BRANDS:
             if token != b and SequenceMatcher(None, token, b).ratio() >= 0.8:
                 lookalike = 1
+
+    trusted = is_trusted(url)
+    path_depth = len([seg for seg in (p.path or "").split("/") if seg])
+    digit_ratio = round(sum(c.isdigit() for c in host) / max(1, len(host)), 4)
 
     return {
         "len": len(u),
@@ -96,6 +132,10 @@ def url_features(url: str) -> Dict[str, float]:
         "punycode": 1 if "xn--" in host else 0,
         "brand_misuse": brand_misuse,
         "lookalike": lookalike,
+        "has_non_ascii": 1 if has_non_ascii(host) else 0,
+        "has_gov_lure": 1 if has_gov_lure(host, u, trusted) else 0,
+        "path_depth": path_depth,
+        "digit_ratio": digit_ratio,
     }
 
 
@@ -103,6 +143,10 @@ def url_flags(url: str) -> List[str]:
     """Human-readable reasons, used for the explanation screen."""
     f = url_features(url)
     out = []
+    if f["has_non_ascii"]:
+        out.append("Link uses look-alike non-standard characters (homograph)")
+    if f["has_gov_lure"]:
+        out.append("Imitates a government service with a payment or verification lure")
     if f["has_ip"]:
         out.append("Link uses a raw IP address instead of a website name")
     if f["brand_misuse"]:
@@ -128,10 +172,12 @@ TRUSTED_DOMAINS = {
     "google.com", "youtube.com", "facebook.com", "instagram.com", "whatsapp.com",
     "wikipedia.org", "github.com", "microsoft.com", "apple.com", "amazon.com",
     "paypal.com", "netflix.com", "linkedin.com", "x.com", "bbc.com",
-    "stackoverflow.com", "flutter.dev",
+    "stackoverflow.com", "flutter.dev", "gov.uk", "openai.com", "coursera.org",
+    "udemy.com", "reddit.com", "zoom.us", "dropbox.com", "spotify.com", "tiktok.com",
     "jazzcash.com.pk", "easypaisa.com.pk", "hbl.com", "ubl.com.pk",
     "meezanbank.com", "daraz.pk", "nadra.gov.pk", "pakpost.gov.pk",
-    "bisp.gov.pk", "dawn.com",
+    "bisp.gov.pk", "dawn.com", "sadapay.pk", "nayapay.com", "bankalfalah.com",
+    "mcb.com.pk", "tcsexpress.com", "fbr.gov.pk", "hec.gov.pk",
 }
 
 
@@ -144,18 +190,23 @@ def registered_domain(host: str) -> str:
 
 def is_trusted(url: str) -> bool:
     _, _, host = _parse(url)
-    return registered_domain(host) in TRUSTED_DOMAINS
+    return registered_domain(host) in TRUSTED_DOMAINS or is_official_public_domain(host)
 
 
 def url_signals(url: str) -> List[Tuple[str, int, str]]:
-    """(flag, weight, reason) for one link. Unknown + insecure sites are penalised:
-    'no red flags found' is NOT treated as 'safe'."""
+    """(flag, weight, reason) for one link."""
     u, p, host = _parse(url)
     if not host:
         return []
     f = url_features(url)
-    trusted = registered_domain(host) in TRUSTED_DOMAINS
+    trusted = is_trusted(url)
     out: List[Tuple[str, int, str]] = []
+    if f["has_non_ascii"]:
+        out.append(("Link uses look-alike non-standard characters (homograph)", 40,
+                    "The website address uses disguised non-English characters to imitate a real website."))
+    if f["has_gov_lure"]:
+        out.append(("Imitates a government service with a payment or verification lure", 35,
+                    "Official government websites do not ask for fines or verification on unrelated domains."))
     if f["has_ip"]:
         out.append(("Link uses a raw IP address instead of a website name", 35,
                     "Real companies use proper website names, not raw IP addresses."))
@@ -182,10 +233,7 @@ def url_signals(url: str) -> List[Tuple[str, int, str]]:
     if "://" in u and p.scheme == "http":
         out.append(("Link is not encrypted (http, not https)", 20,
                     "The link does not use HTTPS, so anything you type on that site can be seen or changed."))
-    if not trusted:
-        out.append(("Website is not recognized as official", 20,
-                    "This website is not on the list of verified official sites, so it could not be confirmed as safe."))
-        if f["kw_count"] >= 1:
-            out.append(("Link asks for login, verification or similar on an unrecognized site", 15,
-                        "Words like login or verify on an unfamiliar site are typical of phishing pages."))
+    if not trusted and f["kw_count"] >= 1:
+        out.append(("Link asks for login, verification or similar on an unrecognized site", 20,
+                    "Words like login or verify on an unfamiliar site are typical of phishing pages."))
     return out

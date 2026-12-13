@@ -2,8 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/theme/ui.dart';
 
-/// Illustrative scam patterns. Report counts are DEMO data.
-/// Later: load these from your backend (community reports).
+/// Baseline scam alert patterns bundled with the app and extended by community reports via AlertStore.
 class ScamAlert {
   final String title;
   final String category;
