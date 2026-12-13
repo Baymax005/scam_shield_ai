@@ -63,20 +63,23 @@ class ScamShieldApp extends StatelessWidget {
 
 ThemeData _theme(Brightness brightness) {
   final isDark = brightness == Brightness.dark;
-  final bg = isDark ? const Color(0xFF0B111B) : const Color(0xFFF7F8FA);
-  final surface = isDark ? const Color(0xFF131B26) : const Color(0xFFFFFFFF);
-  final border = isDark ? const Color(0xFF334155) : const Color(0xFFDDE2E8);
-  final text = isDark ? const Color(0xFFF1F5F9) : const Color(0xFF1B1F24);
-  final muted = isDark ? const Color(0xFF94A3B8) : const Color(0xFF5F6B7A);
-  final shape = RoundedRectangleBorder(borderRadius: BorderRadius.circular(12));
+  final bg = isDark ? const Color(0xFF090E1A) : const Color(0xFFF4F7FC);
+  final surface = isDark ? const Color(0xFF111827) : const Color(0xFFFFFFFF);
+  final border = isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0);
+  final text = isDark ? const Color(0xFFF8FAFC) : const Color(0xFF0F172A);
+  final muted = isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
+  final activeNav = isDark ? const Color(0xFF60A5FA) : UI.primary;
+  final shape = RoundedRectangleBorder(borderRadius: BorderRadius.circular(14));
   final fieldBorder = OutlineInputBorder(
-    borderRadius: BorderRadius.circular(12),
+    borderRadius: BorderRadius.circular(14),
     borderSide: BorderSide(color: border),
   );
 
   return ThemeData(
     useMaterial3: true,
     brightness: brightness,
+    fontFamily: 'Plus Jakarta Sans',
+    fontFamilyFallback: const ['Inter', 'Segoe UI', 'Roboto', 'sans-serif'],
     colorScheme: ColorScheme.fromSeed(
       seedColor: UI.primary,
       brightness: brightness,
@@ -87,10 +90,24 @@ ThemeData _theme(Brightness brightness) {
     cardColor: surface,
     dividerColor: border,
     textTheme: TextTheme(
-      bodyLarge: TextStyle(color: text),
-      bodyMedium: TextStyle(color: text),
-      bodySmall: TextStyle(color: muted),
-      titleLarge: TextStyle(color: text, fontWeight: FontWeight.w700),
+      headlineSmall: TextStyle(
+        color: text,
+        fontWeight: FontWeight.w800,
+        letterSpacing: -0.5,
+      ),
+      titleLarge: TextStyle(
+        color: text,
+        fontWeight: FontWeight.w700,
+        letterSpacing: -0.3,
+      ),
+      titleMedium: TextStyle(
+        color: text,
+        fontWeight: FontWeight.w700,
+        letterSpacing: -0.2,
+      ),
+      bodyLarge: TextStyle(color: text, height: 1.45),
+      bodyMedium: TextStyle(color: text, height: 1.4),
+      bodySmall: TextStyle(color: muted, height: 1.35),
     ),
     appBarTheme: AppBarTheme(
       backgroundColor: bg,
@@ -99,33 +116,49 @@ ThemeData _theme(Brightness brightness) {
       scrolledUnderElevation: 0,
       centerTitle: false,
       titleTextStyle: TextStyle(
-        fontSize: 22,
-        fontWeight: FontWeight.w700,
+        fontFamily: 'Plus Jakarta Sans',
+        fontFamilyFallback: const ['Inter', 'Segoe UI', 'Roboto', 'sans-serif'],
+        fontSize: 21,
+        fontWeight: FontWeight.w800,
+        letterSpacing: -0.4,
         color: text,
       ),
     ),
     navigationBarTheme: NavigationBarThemeData(
+      height: 68,
       backgroundColor: surface,
-      indicatorColor: UI.primary.withAlpha(35),
+      surfaceTintColor: Colors.transparent,
+      indicatorColor: UI.primary.withAlpha(isDark ? 45 : 28),
+      iconTheme: WidgetStateProperty.resolveWith(
+        (states) => IconThemeData(
+          color: states.contains(WidgetState.selected) ? activeNav : muted,
+          size: 24,
+        ),
+      ),
       labelTextStyle: WidgetStateProperty.resolveWith(
-        (_) =>
-            TextStyle(color: muted, fontSize: 12, fontWeight: FontWeight.w600),
+        (states) => TextStyle(
+          color: states.contains(WidgetState.selected) ? activeNav : muted,
+          fontSize: 12,
+          fontWeight: states.contains(WidgetState.selected)
+              ? FontWeight.w700
+              : FontWeight.w500,
+        ),
       ),
     ),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
-        minimumSize: const Size.fromHeight(52),
+        minimumSize: const Size.fromHeight(50),
         shape: shape,
-        textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+        textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
       ),
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
       style: OutlinedButton.styleFrom(
-        minimumSize: const Size.fromHeight(52),
+        minimumSize: const Size.fromHeight(50),
         shape: shape,
         foregroundColor: UI.primary,
         side: const BorderSide(color: UI.primary, width: 1.5),
-        textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+        textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
       ),
     ),
     inputDecorationTheme: InputDecorationTheme(
@@ -135,7 +168,7 @@ ThemeData _theme(Brightness brightness) {
       border: fieldBorder,
       enabledBorder: fieldBorder,
       focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(14),
         borderSide: const BorderSide(color: UI.primary, width: 2),
       ),
     ),

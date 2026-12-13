@@ -5,6 +5,23 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ---
 
+## [2.0.4] — 2026-12-14
+**Author:** Muhammad Ali (`Baymax005`)
+
+### Added
+- **Safe QR Code Scam Scanner:** Integrated `mobile_scanner` (`QrScanScreen`) with a viewfinder, flashlight/camera switch, gallery QR scanning on mobile, and AI verification before opening any link (accessible from Dashboard and Check screen).
+- **Report "Other" Custom Category & Moderation Flagging:** Added required *"What is this scam about?"* field when selecting **Other** on `ReportScamScreen`, added **Warn community (Report this scam)** on risky `ResultScreen` verdicts, and added **Flag wrong or misleading report** with Undo + Restore hidden reports in `AlertsScreen` / `AlertStore`.
+
+### Changed
+- **UI & Typography Overhaul:** Added `Plus Jakarta Sans` typography, unified electric-cobalt/emerald/amber/coral palette, framed web shell, cohesive Material `_rounded` icons across all screens, and redesigned `DashboardScreen` (layered Hero card, compact 4-tile Quick Actions row, unified Security Summary card with integrated proportion bar, removed duplicate Recent Scans).
+- **Redesigned Alerts Screen:** Separated **Live Community Reports** (`LIVE` badge + pull-to-refresh) from **Common Scam Advisories** (`Scam Guide` badge, removed static report counts), and removed the redundant Headline field from `ReportScamScreen`.
+- **Version Alignment:** Synchronized Flutter app (`pubspec.yaml`, Settings screen) and FastAPI (`main.py`) version to `2.0.4`.
+
+### Fixed
+- Reloaded `AlertStore` and `ScanStore` immediately after Firebase Sign In / Sign Up / Guest login (`AuthService`), and kept Firestore `scam_alerts` writes strictly aligned to `{category, details, createdAt}` rules (`Other: <customType>`).
+
+---
+
 ## [2.0.3] — 2026-12-14
 **Author:** Muhammad Zunair (`Zunair23`)  
 **Commits:** `8ad48ed` (PR #1 merge), `7544317`

@@ -7,6 +7,7 @@ import '../../services/analysis_service.dart';
 import '../../services/ocr_service.dart';
 import '../../services/scan_store.dart';
 import '../../services/share_intake.dart';
+import '../qr/qr_scan_screen.dart';
 import '../result/result_screen.dart';
 
 /// Screen 1: Home / Quick Check.
@@ -157,6 +158,15 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
+  Future<void> _scanQrCode() async {
+    final decoded = await Navigator.of(context).push<String>(
+      MaterialPageRoute(builder: (_) => const QrScanScreen()),
+    );
+    if (decoded == null || decoded.trim().isEmpty || !mounted) return;
+    _setText(decoded.trim());
+    await _analyze();
+  }
+
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
@@ -165,9 +175,9 @@ class _HomeScreenState extends State<HomeScreen> {
       appBar: AppBar(
         title: const Row(
           children: [
-            Icon(Icons.shield, color: AppColors.primary),
+            Icon(Icons.shield_rounded, color: AppColors.primary),
             SizedBox(width: 8),
-            Text('ScamShield AI'),
+            Text('Check Message'),
           ],
         ),
       ),
@@ -210,13 +220,13 @@ class _HomeScreenState extends State<HomeScreen> {
                 children: [
                   TextButton.icon(
                     onPressed: _loading ? null : _paste,
-                    icon: const Icon(Icons.content_paste),
+                    icon: const Icon(Icons.content_paste_rounded, size: 18),
                     label: const Text('Paste'),
                   ),
                   if (_controller.text.isNotEmpty)
                     TextButton.icon(
                       onPressed: _loading ? null : _controller.clear,
-                      icon: const Icon(Icons.close),
+                      icon: const Icon(Icons.close_rounded, size: 18),
                       label: const Text('Clear'),
                     ),
                 ],
@@ -233,46 +243,60 @@ class _HomeScreenState extends State<HomeScreen> {
                           color: Colors.white,
                         ),
                       )
-                    : const Icon(Icons.search),
+                    : const Icon(Icons.radar_rounded),
                 label: Text(_loading ? 'Analyzing message...' : 'Analyze Now'),
               ),
               const SizedBox(height: 16),
               Row(
                 children: [
-                  Expanded(child: Divider()),
+                  const Expanded(child: Divider()),
                   Padding(
-                    padding: EdgeInsets.symmetric(horizontal: 12),
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
                     child: Text(
                       'or',
-                      style: TextStyle(color: AppColors.textSecondary),
+                      style: TextStyle(color: AppColors.textSecondaryFor(context)),
                     ),
                   ),
-                  Expanded(child: Divider()),
+                  const Expanded(child: Divider()),
                 ],
               ),
               const SizedBox(height: 16),
-              OutlinedButton.icon(
-                onPressed: _loading ? null : _uploadScreenshot,
-                icon: const Icon(Icons.image_outlined),
-                label: const Text('Upload Screenshot'),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: _loading ? null : _uploadScreenshot,
+                      icon: const Icon(Icons.document_scanner_rounded),
+                      label: const Text('Scan Image'),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: _loading ? null : _scanQrCode,
+                      icon: const Icon(Icons.qr_code_scanner_rounded),
+                      label: const Text('Scan QR'),
+                    ),
+                  ),
+                ],
               ),
-              const SizedBox(height: 24),
+              const SizedBox(height: 20),
               Container(
-                padding: const EdgeInsets.all(16),
+                padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
                   color: AppColors.primary.withAlpha(20),
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(14),
                 ),
                 child: const Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Icon(Icons.lightbulb_outline, color: AppColors.primary),
+                    Icon(Icons.tips_and_updates_rounded, color: AppColors.primary, size: 20),
                     SizedBox(width: 12),
                     Expanded(
                       child: Text(
                         'Tip: In WhatsApp, long-press a message, tap Share '
                         'and choose ScamShield AI (Android).',
-                        style: TextStyle(fontSize: 16),
+                        style: TextStyle(fontSize: 14),
                       ),
                     ),
                   ],

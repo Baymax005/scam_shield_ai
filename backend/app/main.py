@@ -10,7 +10,7 @@ from .schemas import AnalyzeRequest, AnalyzeResponse, FeedbackRequest
 from .services import ml_model, ocr
 from .services.analyzer import analyze
 
-app = FastAPI(title="ScamShield AI API", version="2.0.3")
+app = FastAPI(title="ScamShield AI API", version="2.0.4")
 
 app.add_middleware(  # dev only: restrict origins before deploying publicly
     CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"]

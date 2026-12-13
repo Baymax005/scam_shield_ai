@@ -44,3 +44,6 @@ build/
 .flutter-plugins
 .flutter-plugins-dependencies
 *.log
+
+# Local presentation slides
+presentation/

@@ -10,6 +10,7 @@ import 'package:scam_shield_ai/core/theme/theme_controller.dart';
 import 'package:scam_shield_ai/features/auth/auth_screen.dart';
 import 'package:scam_shield_ai/features/history/history_screen.dart';
 import 'package:scam_shield_ai/features/learn/learn_screen.dart';
+import 'package:scam_shield_ai/features/report/report_scam_screen.dart';
 import 'package:scam_shield_ai/features/settings/settings_screen.dart';
 import 'package:scam_shield_ai/features/shell/main_shell.dart';
 import 'package:scam_shield_ai/main.dart';
@@ -139,6 +140,45 @@ void main() {
 
     expect(find.text('Scan History'), findsOneWidget);
     expect(find.text('Safety Guide'), findsNothing);
+  });
+
+  testWidgets('ReportScamScreen shows custom field when Other is selected', (
+    WidgetTester tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    await tester.pumpWidget(const MaterialApp(home: ReportScamScreen()));
+    await tester.pumpAndSettle();
+
+    expect(find.text('What is this scam about?'), findsNothing);
+
+    await tester.tap(find.text('Wallet / bank'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Other').last);
+    await tester.pumpAndSettle();
+
+    expect(find.text('What is this scam about?'), findsOneWidget);
+  });
+
+  test('AlertStore.flagReport hides the flagged report from communityReports', () async {
+    SharedPreferences.setMockInitialValues({});
+    await AlertStore.instance.load();
+    await AlertStore.instance.submitReport(
+      category: 'Other',
+      customType: 'Crypto scam',
+      details: 'Fake giveaway asking for wallet seed phrase',
+    );
+    final added = AlertStore.instance.communityReports.first;
+    expect(added.customType, 'Crypto scam');
+
+    await AlertStore.instance.flagReport(
+      added,
+      reason: 'False or misleading info',
+    );
+
+    expect(
+      AlertStore.instance.communityReports.any((a) => a.summary == added.summary),
+      isFalse,
+    );
   });
 }
 
